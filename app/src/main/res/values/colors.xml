@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- hsl(0, 5%, 6%): the same formula Md3SchemeBuilder uses for the md
+         background token, evaluated at the default hue so the splash screen
+         never flashes a mismatched color. -->
+    <color name="splash_background">#FF000000</color>
+
+    <!-- AURA adaptive icon background: AMOLED black behind the supplied
+         sphere emblem (drawable-nodpi/aura_icon_foreground.png). -->
+    <color name="ic_launcher_background">#FF000000</color>
+    <color name="splash_logo_foreground">#FFFFFFFF</color>
+    <color name="ic_launcher_background_desktop">#FFBFF30C</color>
+    <color name="ic_launcher_background_white">#FFFFFFFF</color>
+    <color name="ic_launcher_background_black">#FF000000</color>
+    <color name="splash_logo_foreground_desktop">#FF023C42</color>
+    <color name="splash_logo_foreground_white">#FF000000</color>
+    <color name="splash_logo_foreground_black">#FFFFFFFF</color>
+</resources>

@@ -1,0 +1,129 @@
+/*
+ * AURA visualiser styles.
+ *
+ * Deliberately minimal: no blur filters, no text glow, no gradients in CSS. The
+ * sphere is drawn on canvas; this file only positions the lyric three-line
+ * stack and the idle label. Transparent body lets the native screen gradient
+ * (AMOLED black) show through.
+ */
+
+:root {
+  --aura-text: #f4f1fb;
+  --aura-muted: rgba(244, 241, 251, 0.42);
+  --aura-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Roboto', 'Segoe UI', system-ui, sans-serif;
+}
+
+#stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#bubble {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#lyrics {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 12%;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 420ms var(--aura-ease);
+}
+
+#lyrics.has-lyrics {
+  opacity: 1;
+}
+
+.line {
+  max-width: 100%;
+  color: var(--aura-muted);
+  font-size: clamp(12px, 3.4vw, 15px);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.005em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  transition:
+    opacity 320ms var(--aura-ease),
+    transform 320ms var(--aura-ease),
+    color 320ms var(--aura-ease);
+  will-change: transform, opacity;
+}
+
+.line.current {
+  color: var(--aura-text);
+  font-size: clamp(17px, 5.2vw, 23px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.28;
+}
+
+.line.prev {
+  transform: translateY(-4px);
+}
+
+.line.next {
+  transform: translateY(4px);
+}
+
+#idle-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16%;
+  text-align: center;
+  color: rgba(244, 241, 251, 0.3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 400ms var(--aura-ease);
+  pointer-events: none;
+}
+
+#idle-hint.visible {
+  opacity: 1;
+}
+
+/* Reduced motion: keep the composition, remove travel. */
+body.reduced-motion .line {
+  transition: opacity 160ms linear;
+  transform: none;
+}
+
+body.reduced-motion #lyrics {
+  transition: none;
+}
