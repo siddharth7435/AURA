@@ -127,7 +127,43 @@ jobs:
       # AURA's own DSP tests, proven independently of the inherited suite so a
       # result for our code is never hidden behind upstream failures.
       - name: AURA analyser tests
-        run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest --tests 'com.lastwave.app.playback.analysis.*'
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain :app:testDebugUnitTest \
+            --tests 'com.lastwave.app.playback.analysis.*' 2>&1 | tee analyser.log
+
+      # This step has failed once on an otherwise identical rerun, so when it does
+      # fail it must say why: without this the annotation was only "exit code 1".
+      - name: Surface analyser failures as annotations
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import os, glob, xml.etree.ElementTree as ET
+
+          def emit(line):
+              print(f"::error::{line}".replace('%', '%25').replace('\r', ''))
+
+          found = False
+          for path in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  bad = case.find('failure')
+                  if bad is None:
+                      bad = case.find('error')
+                  if bad is None:
+                      continue
+                  text = (bad.get('message') or bad.text or 'failed').strip().splitlines()[0][:400]
+                  emit(f"{case.get('classname')}.{case.get('name')} -> {text}")
+                  found = True
+
+          if not found and os.path.exists('analyser.log'):
+              tail = [l.rstrip() for l in open('analyser.log', errors='replace') if l.strip()]
+              for line in tail[-25:]:
+                  emit(line[:400])
+          EOF
 
       # Tests run after the build so a compile failure is reported as a build
       # failure rather than being masked by a test failure.

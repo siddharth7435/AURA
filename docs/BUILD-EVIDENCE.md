@@ -77,6 +77,18 @@ in [LIMITATIONS.md](LIMITATIONS.md). **AURA's own analyser tests pass outright**
 - That the bubble renders or the WebView bridge responds.
 - That the release APK builds: the signing job never ran.
 
+## `main` after the merge
+
+The pull request merged as `010e9cf`. Its first run on `main` failed at
+`AURA analyser tests`; re-running the same commit passed every step. Both runs
+are recorded here because the difference between them is the point:
+
+| Run | Commit | Result |
+|---|---|---|
+| 52579931008 | `e469fd2` (PR) | success |
+| 52583029152 (first attempt) | `010e9cf` (main) | failure - `AURA analyser tests` |
+| 52583029152 (re-run, same commit) | `010e9cf` (main) | **success** |
+
 ## Reproduction
 
 ```bash

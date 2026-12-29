@@ -35,6 +35,17 @@ plainly rather than assumed.
   the binary has never been inspected or re-published. Fetch it from the
   workflow run page.
 
+### One step has been observed to flake
+
+`AURA analyser tests` passed on the pull-request run, failed on the first `main`
+run of the identical merge commit, and passed again when that same commit was
+re-run. No code differs between those runs, so the step itself is
+environment-flaky rather than the tests being wrong. The step now tees its output
+and an always-on-error step republishes failures as annotations, so a future
+failure states its cause instead of only "exit code 1". It is not auto-retried:
+a green run after a manual re-run is reported as exactly that, not as a clean
+first pass.
+
 ### One known upstream test-infra defect, and how it is judged
 
 `kotlinx-coroutines-test` intermittently reports
