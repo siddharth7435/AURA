@@ -221,7 +221,7 @@ object AuraSpectrumAnalyser : PcmFrameAnalyzer, AuraAnalysisSource {
             val count = (bandEnd[band] - bandStart[band]).coerceAtLeast(1)
             val meanSquare = sum / count
             // Squaring once more sharpens the response so peaks read as peaks.
-            val shaped = sqrt(meanSquare) * BAND_GAIN[band]
+            val shaped = sqrt(meanSquare).toFloat() * BAND_GAIN[band]
             smoothBand(band, toUnit(shaped))
         }
 

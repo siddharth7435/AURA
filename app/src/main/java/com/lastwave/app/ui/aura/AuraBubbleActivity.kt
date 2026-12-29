@@ -136,7 +136,7 @@ class AuraBubbleActivity : ComponentActivity() {
         } else {
             base
         }
-        val duration = metadata?.duration ?: 0L
+        val duration = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
 
         transport.value = Transport(
             playing = playing,
