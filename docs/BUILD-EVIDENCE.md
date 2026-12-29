@@ -1,0 +1,87 @@
+# Build evidence
+
+Every number below comes from the GitHub Actions API for the referenced run.
+Nothing here is estimated or assumed.
+
+## Latest verified run
+
+| Field | Value |
+|---|---|
+| Workflow | `Build AURA Music` |
+| Run | [52579931008](https://github.com/siddharth7435/AURA/actions/runs/52579931008) |
+| Trigger | `pull_request` (branch `arena/712811ad-aura`) |
+| Head commit | `e469fd2` |
+| Conclusion | **success** |
+
+### Job results
+
+| Job | Result |
+|---|---|
+| Visualiser bundle + tests | success |
+| Debug APK + unit tests | success |
+| Release APK (signed) | **skipped** — no `SIGNING_KEY` secret |
+
+### Debug job, step by step
+
+| # | Step | Result |
+|---|---|---|
+| 3 | Accept SDK licences | success |
+| 6 | Compile Kotlin (`compileDebugKotlin`) | success |
+| 7 | Assemble debug (`assembleDebug`) | success |
+| 9 | Upload debug APK | success |
+| 10 | AURA analyser tests | success |
+| 11 | Unit tests (full suite) | success |
+| 12 | Judge unit test results | success |
+| 13 | Upload test reports | success |
+| 14 | Upload build logs | success |
+
+Visualiser job: install, type-check, Vite build, 14 Vitest cases, and a
+"Committed bundle is current" check that fails if
+`app/src/main/assets/aura-visualiser/index.html` drifts from `visualiser/dist`.
+
+## Artifacts produced by that run
+
+| Artifact | Size | What it is |
+|---|---|---|
+| `aura-music-debug-apk` | 69,055,152 B | The assembled **debug** APK |
+| `aura-music-test-reports` | 1,017,613 B | JUnit XML + HTML test reports |
+| `aura-music-build-logs` | 633,142 B | Gradle console output |
+
+Fetch them from the run page; they expire on GitHub's schedule. The authoring
+environment could not download them (artifact storage hosts are blocked), so the
+APK binary was never inspected, installed or re-published by the author.
+
+## Test honesty
+
+The judge step failed the job for any failure not matching the single known
+coroutine-isolation signature, and this run reported:
+
+```
+notice  2 test(s) reported the known coroutine-isolation defect; no unexplained failures.
+notice  known upstream coroutine-isolation defect on
+        com.lastwave.app.playback.auto.AndroidAutoBrowserTest.aListAskedForTwiceIsNeverAnsweredEmpty
+notice  known upstream coroutine-isolation defect on
+        com.lastwave.app.ui.genres.GenresDetailRequestsTest.dismissedSheetIgnoresItsLateResponse
+```
+
+Those two are visible on every run rather than suppressed, and the reasoning is
+in [LIMITATIONS.md](LIMITATIONS.md). **AURA's own analyser tests pass outright**
+(`com.lastwave.app.playback.analysis.*`, 7 cases).
+
+## What this run does not prove
+
+- That the APK installs, launches, or plays audio — no device or emulator was
+  available at any point.
+- That YouTube Music or JioSaavn stream resolution works at runtime. The code is
+  upstream's, preserved; its behaviour here is inherited, not demonstrated.
+- That the bubble renders or the WebView bridge responds.
+- That the release APK builds: the signing job never ran.
+
+## Reproduction
+
+```bash
+gh run view 52579931008                 # same run
+gh run watch                            # or re-run the workflow yourself
+cd visualiser && npm ci && npm run build && npx vitest run   # 14/14 locally
+./gradlew :app:assembleDebug            # needs JDK 21 + Android SDK
+```
