@@ -8,14 +8,25 @@ and AutoEQ, and the AURA reactive bubble — a WebGL-free, Vite-built visualiser
 driven by real FFT analysis of the audio being played.
 
 > **Status — read this first.** AURA is a working derivative of
-> [LastWave Native](https://github.com/Clash-Projects/LastWave-Native). This
-> repository contains the complete application source, the visualiser bundle and
-> the CI that assembles the APK. **No APK has been compiled yet**: the
-> environment used to prepare this tree had no JDK, no Android SDK, and no
-> network route to Gradle/Maven/Google. Everything that *could* be executed here
-> was executed — the visualiser's 14 tests pass and its bundle is built — and
-> everything that could not is listed in [docs/LIMITATIONS.md](docs/LIMITATIONS.md)
-> instead of being claimed as done.
+> [LastWave Native](https://github.com/Clash-Projects/LastWave-Native). CI now
+> **compiles and assembles a debug APK** and runs the test suites
+> ([run 52579931008](https://github.com/siddharth7435/AURA/actions/runs/52579931008),
+> conclusion: success). The APK is published as the `aura-music-debug-apk`
+> workflow artifact (~69 MB).
+>
+> What that does **not** mean: it is a **debug** build, the release job is
+> skipped because no signing key exists, and **nothing has been run on a device
+> or emulator** — so runtime behaviour of the bubble, the WebView, the media
+> session and the provider streams is unverified. The test gate also tolerates
+> one known upstream coroutine-isolation defect, which is annotated on every run
+> and explained in [docs/LIMITATIONS.md](docs/LIMITATIONS.md). That file is the
+> authoritative list of what is not done; nothing here is claimed beyond what the
+> pipeline proves.
+>
+> The authoring environment had no JDK, no Android SDK and no route to
+> Gradle/Maven/Google, so the build could only ever be established through CI.
+> What *was* executed locally: the visualiser's 14 tests, its production build,
+> and a Python port of the spectrum algorithm against synthetic tones.
 
 ## What is real
 
@@ -28,7 +39,8 @@ driven by real FFT analysis of the audio being played.
 | Library, playlists, downloads, lyrics providers, scrobbling | Upstream implementation, preserved |
 | AURA bubble visualiser (Vite + TypeScript) | New; builds to one offline HTML file; 14 unit tests pass |
 | AURA spectrum analysis (radix-2 FFT on decoded PCM) | New; tapped from the audio sink, no fabricated values |
-| AURA bubble screen (real transport + live spectrum) | New; see limitations for what is not wired |
+| AURA bubble screen (real transport + live spectrum + synced lyrics) | New; entered from Now Playing; see limitations for what is not wired |
+| Debug APK | Built by CI and uploaded per run; **not** a signed production release |
 
 ## Architecture
 
