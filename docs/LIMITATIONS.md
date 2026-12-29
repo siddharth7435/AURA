@@ -35,6 +35,29 @@ plainly rather than assumed.
   the binary has never been inspected or re-published. Fetch it from the
   workflow run page.
 
+### The analyser gate was failing on configuration-cache storage, not on tests
+
+`AURA analyser tests` passed on the pull-request run, failed on the first `main`
+run of the identical merge commit, then passed on a re-run of that commit. Adding
+diagnostics found the cause, and it was not the tests:
+
+```
+- Task `:app:hiltAggregateDepsDebugUnitTest` of type
+  dagger.hilt.android.plugin.task.AggregateDepsTask:
+  error writing value of type 'java.util.ArrayList'
+1 problem was found storing the configuration cache.
+```
+
+`gradle.properties` enables `org.gradle.configuration-cache=true`, and Hilt
+2.59.2's aggregate task cannot serialise its state. A configuration-cache *store*
+failure fails the build regardless of `problems=warn`. It only succeeded when an
+entry had already been restored from the GitHub Actions Gradle cache, which is
+why the same commit could pass and fail.
+
+The test invocations now pass `--no-configuration-cache`. The tests themselves
+were never flaky; the surrounding Gradle configuration was. The step keeps its
+`tee` log and annotation step so a future failure names its cause.
+
 ### One known upstream test-infra defect, and how it is judged
 
 `kotlinx-coroutines-test` intermittently reports
