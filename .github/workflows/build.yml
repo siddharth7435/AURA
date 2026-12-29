@@ -1,0 +1,149 @@
+name: Build AURA Music
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ '**.md', 'docs/**' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aura-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visualiser:
+    name: Visualiser bundle + tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: visualiser/package-lock.json
+
+      - name: Install
+        working-directory: visualiser
+        run: npm ci
+
+      - name: Type-check, build, test
+        working-directory: visualiser
+        run: |
+          npm run build
+          npx vitest run
+
+      - name: Committed bundle is current
+        run: |
+          if ! git diff --quiet -- app/src/main/assets/aura-visualiser; then
+            echo "::error::app/src/main/assets/aura-visualiser is stale."
+            echo "Run (cd visualiser && npm run build) and commit the output."
+            git --no-pager diff --stat -- app/src/main/assets/aura-visualiser
+            exit 1
+          fi
+
+  debug:
+    name: Debug APK + unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licences
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Make wrapper executable
+        run: chmod +x gradlew
+
+      - name: Assemble debug
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      # Tests run after the build so a compile failure is reported as a build
+      # failure rather than being masked by a test failure.
+      - name: Unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :core:testDebugUnitTest
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aura-music-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aura-music-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aura-music-build-logs
+          path: |
+            **/build/outputs/logs/
+            app/build/reports/
+
+  release:
+    name: Release APK (signed)
+    runs-on: ubuntu-latest
+    needs: debug
+    # A release build is only attempted when a real signing key is configured.
+    # The Gradle build itself refuses to sign a release with the debug key.
+    if: ${{ github.event_name == 'workflow_dispatch' && secrets.SIGNING_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licences
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Make wrapper executable
+        run: chmod +x gradlew
+
+      - name: Assemble release
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify signature
+        run: |
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n1)
+          echo "APK: $APK"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n1)
+          "$APKSIGNER" verify --print-certs "$APK"
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aura-music-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

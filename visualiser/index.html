@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="dark" />
+    <title>AURA</title>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="bubble"></canvas>
+      <div id="lyrics" aria-live="off">
+        <div class="line prev"></div>
+        <div class="line current"></div>
+        <div class="line next"></div>
+      </div>
+      <div id="idle-hint">Waiting for playback</div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
