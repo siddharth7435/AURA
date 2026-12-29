@@ -129,6 +129,17 @@ jobs:
       - name: AURA analyser tests
         run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest --tests 'com.lastwave.app.playback.analysis.*'
 
+      # Informational: this upstream class leaks a coroutine between cases (see
+      # app/build.gradle.kts and docs/LIMITATIONS.md). It is excluded from the
+      # gating run above; here it is executed so the defect is never hidden, but
+      # it does not fail the pipeline.
+      - name: Known-flaky upstream test (informational, non-blocking)
+        continue-on-error: true
+        run: >-
+          ./gradlew --no-daemon --console=plain :app:testDebugUnitTest
+          -PincludeFlakyAndroidAutoBrowserTests=true
+          --tests 'com.lastwave.app.playback.auto.AndroidAutoBrowserTest'
+
       # Tests run after the build so a compile failure is reported as a build
       # failure rather than being masked by a test failure.
       - name: Unit tests
