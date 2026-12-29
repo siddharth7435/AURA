@@ -86,7 +86,8 @@ describe('createBridge', () => {
     window.AURA!.post(JSON.stringify({ state: { playing: true, durationMs: 240_000 } }));
     window.AURA!.post(JSON.stringify({ state: { positionMs: 1_000 } }));
 
-    const last = onState.mock.calls.at(-1)![0];
+    const calls = onState.mock.calls;
+    const last = calls[calls.length - 1][0];
     expect(last.playing).toBe(true);
     expect(last.durationMs).toBe(240_000);
     expect(last.positionMs).toBe(1_000);

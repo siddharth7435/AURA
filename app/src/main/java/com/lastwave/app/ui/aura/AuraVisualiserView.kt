@@ -65,6 +65,7 @@ internal fun AuraVisualiser(
     durationMs: Long,
     title: String,
     artist: String,
+    lyrics: List<AuraLyricsFeed.Line> = emptyList(),
     modifier: Modifier = Modifier,
     analyserOverride: AuraAnalysisSource? = null,
 ) {
@@ -178,6 +179,24 @@ internal fun AuraVisualiser(
             // Bubble off screen: stop the analyser so a closed visualiser costs no CPU.
             analysis.isRequested = false
         }
+    }
+
+    // Lyrics: pushed when the track's timed lines change, not per frame.
+    val latestLyrics by rememberUpdatedState(lyrics)
+    LaunchedEffect(webView, pageReady, lyrics) {
+        val view = webView ?: return@LaunchedEffect
+        if (!pageReady) return@LaunchedEffect
+        val array = org.json.JSONArray()
+        for (line in latestLyrics) {
+            array.put(
+                JSONObject().apply {
+                    put("t", line.t)
+                    put("text", line.text)
+                },
+            )
+        }
+        val json = JSONObject().put("lyrics", JSONObject().put("lines", array))
+        view.evaluateJavascript("window.AURA && window.AURA.post(${JSONObject.quote(json.toString())})", null)
     }
 
     // Theme/motion are pushed once per change, not per frame.

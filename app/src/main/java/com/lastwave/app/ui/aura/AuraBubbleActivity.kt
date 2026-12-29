@@ -53,10 +53,10 @@ import kotlinx.coroutines.delay
  * Spectrum data comes from [AuraSpectrumAnalyser], fed by the decoded PCM in the
  * audio sink, so the sphere reacts to the audio actually being played.
  *
- * Honest limitation: line-synced lyrics are supported by the visualiser and the
- * bridge, but this screen has no lyric source — lyrics live in the player's
- * LyricsUiState, which is not exposed through the media session. See
- * docs/LIMITATIONS.md.
+ * Lyrics come from [AuraLyricsFeed]: the Compose player host publishes the
+ * current track's timed lines there (the media session itself carries none) and
+ * this screen pushes them to the bubble, which synchronises them against the
+ * same playback position it uses for the transport.
  */
 class AuraBubbleActivity : ComponentActivity() {
 
@@ -69,6 +69,8 @@ class AuraBubbleActivity : ComponentActivity() {
     )
 
     private val transport = mutableStateOf(Transport())
+    /** Timed lyrics published by the player host for the current track. */
+    private val lyrics = mutableStateOf<List<AuraLyricsFeed.Line>>(emptyList())
     private var browser: MediaBrowser? = null
     private var controller: MediaController? = null
 
@@ -109,6 +111,7 @@ class AuraBubbleActivity : ComponentActivity() {
             val current = transport.value
             AuraBubbleScreen(
                 transport = current,
+                lyrics = lyrics.value,
                 onClose = { finish() },
             )
         }
@@ -154,13 +157,22 @@ class AuraBubbleActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun AuraBubbleScreen(transport: Transport, onClose: () -> Unit) {
+    private fun AuraBubbleScreen(
+        transport: Transport,
+        lyrics: List<AuraLyricsFeed.Line>,
+        onClose: () -> Unit,
+    ) {
         // Local ticker: the media session only notifies on state changes, so the
         // position is advanced here to keep the bubble's progress truthful.
         LaunchedEffect(transport.playing) {
             while (true) {
                 delay(500L)
                 refreshTransport()
+                // The player keeps the feed current; pick up a track change here.
+                val latest = AuraLyricsFeed.lines()
+                if (latest !== this@AuraBubbleActivity.lyrics.value) {
+                    this@AuraBubbleActivity.lyrics.value = latest
+                }
             }
         }
 
@@ -177,6 +189,7 @@ class AuraBubbleActivity : ComponentActivity() {
                 durationMs = transport.durationMs,
                 title = transport.title,
                 artist = transport.artist,
+                lyrics = lyrics,
                 modifier = Modifier.fillMaxSize(),
             )
 

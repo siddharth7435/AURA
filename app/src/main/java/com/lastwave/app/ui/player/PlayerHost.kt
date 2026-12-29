@@ -1027,6 +1027,12 @@ private fun ExpandedPlayerPages(
 ) {
     val state by viewModel.fullPlayerState.collectAsStateWithLifecycle()
     val lyricsState by viewModel.lyricsState.collectAsStateWithLifecycle()
+
+    // AURA bubble: publish the current track's timed lyrics for the standalone
+    // visualiser Activity, which can only see the media session (no lyrics there).
+    LaunchedEffect(lyricsState) {
+        com.lastwave.app.ui.aura.AuraLyricsFeed.update(lyricsState)
+    }
     val lyricsProviderStatuses by viewModel.lyricsProviderStatuses.collectAsStateWithLifecycle()
     val canvas by viewModel.canvasState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
