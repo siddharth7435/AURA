@@ -8,9 +8,9 @@ Nothing here is estimated or assumed.
 | Field | Value |
 |---|---|
 | Workflow | `Build AURA Music` |
-| Run | [52579931008](https://github.com/siddharth7435/AURA/actions/runs/52579931008) |
-| Trigger | `pull_request` (branch `arena/712811ad-aura`) |
-| Head commit | `e469fd2` |
+| Run | [52589275061](https://github.com/siddharth7435/AURA/actions/runs/52589275061) |
+| Branch | `main` (post-merge) |
+| Head commit | `a86826f` |
 | Conclusion | **success** |
 
 ### Job results
@@ -43,9 +43,12 @@ Visualiser job: install, type-check, Vite build, 14 Vitest cases, and a
 
 | Artifact | Size | What it is |
 |---|---|---|
-| `aura-music-debug-apk` | 69,055,152 B | The assembled **debug** APK |
-| `aura-music-test-reports` | 1,017,613 B | JUnit XML + HTML test reports |
-| `aura-music-build-logs` | 633,142 B | Gradle console output |
+| `aura-music-debug-apk` | 69,055,147 B | The assembled **debug** APK |
+| `aura-music-test-reports` | 1,027,938 B | JUnit XML + HTML test reports |
+| `aura-music-build-logs` | 641,253 B | Gradle console output |
+
+The presence of `aura-music-test-reports` is itself evidence the suites ran to
+completion, since it is only uploaded from the test-result directories.
 
 Fetch them from the run page; they expire on GitHub's schedule. The authoring
 environment could not download them (artifact storage hosts are blocked), so the
@@ -92,7 +95,10 @@ are recorded here because the difference between them is the point:
 
 The last run failed with the diagnostics in place and named the real cause: a
 configuration-cache **store** failure in Hilt's `AggregateDepsTask`, not a test
-failure. See LIMITATIONS. Test invocations now pass `--no-configuration-cache`.
+failure. Test invocations now pass `--no-configuration-cache`, which was verified
+on the pull request (run 52587783588, commit `adee785`, success) and then on
+`main`: run [52589275061](https://github.com/siddharth7435/AURA/actions/runs/52589275061)
+at `a86826f` succeeded, producing the artifacts listed above.
 
 ## Reproduction
 
