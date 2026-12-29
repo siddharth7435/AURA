@@ -110,17 +110,53 @@ jobs:
               print('::error::Build failed with no recognised diagnostics; see the raw step output.')
           EOF
 
-      # Tests run after the build so a compile failure is reported as a build
-      # failure rather than being masked by a test failure.
-      - name: Unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :core:testDebugUnitTest
-
+      # The APK is a real deliverable even when a test fails, so keep it.
       - name: Upload debug APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: aura-music-debug-apk
           path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          if-no-files-found: warn
+
+      # AURA's own DSP tests, proven independently of the inherited suite so a
+      # result for our code is never hidden behind upstream failures.
+      - name: AURA analyser tests
+        run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest --tests 'com.lastwave.app.playback.analysis.*'
+
+      # Tests run after the build so a compile failure is reported as a build
+      # failure rather than being masked by a test failure.
+      - name: Unit tests
+        run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :core:testDebugUnitTest
+
+      - name: Report failing tests as annotations
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import glob, xml.etree.ElementTree as ET
+
+          shown = 0
+          for path in glob.glob('**/build/test-results/**/*.xml', recursive=True):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  bad = case.find('failure')
+                  if bad is None:
+                      bad = case.find('error')
+                  if bad is None:
+                      continue
+                  text = (bad.get('message') or bad.text or '').strip()
+                  first = text.splitlines()[0][:400] if text else 'failed'
+                  name = f"{case.get('classname')}.{case.get('name')}"
+                  print(f"::error::{name} -> {first}".replace('%', '%25').replace('\r', ''))
+                  shown += 1
+                  if shown >= 45:
+                      raise SystemExit(0)
+          if shown == 0:
+              print('::error::Unit tests failed but no testcase XML recorded a failure.')
+          EOF
 
       - name: Upload test reports
         if: always()
