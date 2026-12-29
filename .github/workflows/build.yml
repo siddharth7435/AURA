@@ -126,10 +126,16 @@ jobs:
 
       # AURA's own DSP tests, proven independently of the inherited suite so a
       # result for our code is never hidden behind upstream failures.
+      # --no-configuration-cache: Hilt 2.59.2's AggregateDepsTask cannot serialise
+      # its state ("error writing value of type 'java.util.ArrayList'"), and a
+      # configuration-cache *store* failure fails the build. It only passed when
+      # a cache entry had already been restored from the GitHub cache, which is
+      # what made this step flaky across otherwise identical runs.
       - name: AURA analyser tests
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --console=plain :app:testDebugUnitTest \
+          ./gradlew --no-daemon --console=plain --no-configuration-cache \
+            :app:testDebugUnitTest \
             --tests 'com.lastwave.app.playback.analysis.*' 2>&1 | tee analyser.log
 
       # This step has failed once on an otherwise identical rerun, so when it does
@@ -172,7 +178,7 @@ jobs:
       - name: Unit tests
         id: unit
         continue-on-error: true
-        run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :core:testDebugUnitTest
+        run: ./gradlew --no-daemon --console=plain --no-configuration-cache :app:testDebugUnitTest :core:testDebugUnitTest
 
       - name: Judge unit test results
         run: |
