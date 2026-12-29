@@ -72,8 +72,43 @@ jobs:
       - name: Make wrapper executable
         run: chmod +x gradlew
 
+      # Compile first so a Kotlin error surfaces in seconds instead of after a
+      # full APK assembly. --console=plain keeps one diagnostic per line.
+      - name: Compile Kotlin
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain :app:compileDebugKotlin 2>&1 | tee compile.log
+
       - name: Assemble debug
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain --stacktrace :app:assembleDebug 2>&1 | tee assemble.log
+
+      # The runner's log download endpoint is not reachable from every
+      # environment, so echo compiler diagnostics as check annotations too:
+      # they are readable through the Actions API.
+      - name: Surface build errors as annotations
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import glob, re
+          seen = set()
+          shown = 0
+          for path in [*glob.glob('compile.log'), *glob.glob('assemble.log')]:
+              for line in open(path, errors='ignore').read().splitlines():
+                  s = line.strip()
+                  if not s or s in seen:
+                      continue
+                  if re.match(r'^e: ', s) or ' error: ' in s or s.startswith('FAILURE:') or 'Execution failed' in s:
+                      seen.add(s)
+                      msg = s.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+                      print(f"::error::{msg[:900]}")
+                      shown += 1
+                      if shown >= 45:
+                          raise SystemExit(0)
+          if shown == 0:
+              print('::error::Build failed with no recognised diagnostics; see the raw step output.')
+          EOF
 
       # Tests run after the build so a compile failure is reported as a build
       # failure rather than being masked by a test failure.
