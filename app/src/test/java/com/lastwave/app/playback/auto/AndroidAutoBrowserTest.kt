@@ -26,11 +26,17 @@ class AndroidAutoBrowserTest {
         val browser = AndroidAutoBrowser(backgroundScope) {}
         val first = result()
         val second = result()
-        browser.load("car|downloads|0", first) { CompletableDeferred<List<MediaItem>>().await() }
+        // Held open so the second load lands while the first is still loading.
+        // It is completed at the end: an awaiter left suspended on an anonymous
+        // deferred leaks into the next test on UnconfinedTestDispatcher and
+        // surfaces as "uncaught exceptions before the test started".
+        val pending = CompletableDeferred<List<MediaItem>>()
+        browser.load("car|downloads|0", first) { pending.await() }
         browser.load("car|downloads|0", second) { songs }
         verify(exactly = 1) { first.sendResult(songs) }
         verify(exactly = 1) { second.sendResult(songs) }
         verify(exactly = 0) { first.sendResult(emptyList()) }
+        pending.complete(songs)
     }
 
     @Test
