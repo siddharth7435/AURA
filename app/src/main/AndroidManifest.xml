@@ -233,16 +233,11 @@
         <!-- AURA Bubble: reactive music visualiser (Vite bundle in assets). -->
         <activity
             android:name=".ui.aura.AuraBubbleActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/aura_bubble_title"
             android:theme="@style/Theme.LastWave.Splash"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode|smallestScreenSize|screenLayout"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Dynamic App Icon Launcher Aliases -->
         <!-- Legacy launcher alias (.MainActivity): 100% matches existing home screen shortcuts so they never open App Info! -->

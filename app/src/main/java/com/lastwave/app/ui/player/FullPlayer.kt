@@ -1611,6 +1611,33 @@ internal fun FullPlayer(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
+                                // AURA: open the reactive bubble visualiser. Mirrors the
+                                // neighbouring header buttons so the row keeps one visual rhythm.
+                                LiquidGlassSurface(
+                                    onClick = hapticClick {
+                                        textContext.startActivity(
+                                            android.content.Intent(
+                                                textContext,
+                                                com.lastwave.app.ui.aura.AuraBubbleActivity::class.java,
+                                            ),
+                                        )
+                                    },
+                                    shape = CircleShape,
+                                    color = liquidGlassContainerColor(headerBtnColor),
+                                    contentColor = headerBtnFg,
+                                    glassModifier = Modifier.liquidGlassChrome(
+                                        CircleShape,
+                                        LocalLiquidGlass.current,
+                                        LiquidGlassPreset.FloatingControls,
+                                    ),
+                                    modifier = Modifier.size(44.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.GraphicEq,
+                                        contentDescription = textContext.getString(R.string.aura_bubble_title),
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
                                 if (currentTab == FullPlayerTab.LYRICS && onSetLyricsOffsetMs != null) {
                                     LiquidGlassSurface(
                                         onClick = hapticClick { showLyricsOffsetDialog = true },
