@@ -10,9 +10,9 @@ driven by real FFT analysis of the audio being played.
 > **Status — read this first.** AURA is a working derivative of
 > [LastWave Native](https://github.com/Clash-Projects/LastWave-Native). CI now
 > **compiles and assembles a debug APK** and runs the test suites
-> ([run 52579931008](https://github.com/siddharth7435/AURA/actions/runs/52579931008),
-> conclusion: success). The APK is published as the `aura-music-debug-apk`
-> workflow artifact (~69 MB).
+> ([run 52589275061](https://github.com/siddharth7435/AURA/actions/runs/52589275061)
+> on `main`, conclusion: success). The APK is published as the
+> `aura-music-debug-apk` workflow artifact (~69 MB).
 >
 > What that does **not** mean: it is a **debug** build, the release job is
 > skipped because no signing key exists, and **nothing has been run on a device
