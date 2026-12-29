@@ -50,6 +50,11 @@ jobs:
   debug:
     name: Debug APK + unit tests
     runs-on: ubuntu-latest
+    env:
+      # app/build.gradle.kts selects the test toolchain from TEST_JAVA_VERSION
+      # (default 17). A prebuilt engine jar is class-file version 65 (Java 21),
+      # so the default makes it unloadable in tests.
+      TEST_JAVA_VERSION: '21'
     steps:
       - uses: actions/checkout@v4
 
