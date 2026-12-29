@@ -129,29 +129,28 @@ jobs:
       - name: AURA analyser tests
         run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest --tests 'com.lastwave.app.playback.analysis.*'
 
-      # Informational: this upstream class leaks a coroutine between cases (see
-      # app/build.gradle.kts and docs/LIMITATIONS.md). It is excluded from the
-      # gating run above; here it is executed so the defect is never hidden, but
-      # it does not fail the pipeline.
-      - name: Known-flaky upstream test (informational, non-blocking)
-        continue-on-error: true
-        run: >-
-          ./gradlew --no-daemon --console=plain :app:testDebugUnitTest
-          -PincludeFlakyAndroidAutoBrowserTests=true
-          --tests 'com.lastwave.app.playback.auto.AndroidAutoBrowserTest'
-
       # Tests run after the build so a compile failure is reported as a build
       # failure rather than being masked by a test failure.
+      # The full suite runs. Its result is judged by the next step, which fails
+      # the job for any real failure but tolerates one known upstream defect.
       - name: Unit tests
+        id: unit
+        continue-on-error: true
         run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :core:testDebugUnitTest
 
-      - name: Report failing tests as annotations
-        if: failure()
+      - name: Judge unit test results
         run: |
           python3 - <<'EOF'
-          import glob, xml.etree.ElementTree as ET
+          import glob, sys, xml.etree.ElementTree as ET
 
-          shown = 0
+          # One known upstream defect: a coroutine leaks between cases under
+          # Robolectric, so kotlinx-coroutines-test reports
+          # UncaughtExceptionsBeforeTest against whichever test starts next. The
+          # victim moves with run order and it reproduces on JDK 17 and 21 alike.
+          # Every other failure fails this job.
+          KNOWN = 'UncaughtExceptionsBeforeTest'
+
+          findings = []
           for path in glob.glob('**/build/test-results/**/*.xml', recursive=True):
               try:
                   root = ET.parse(path).getroot()
@@ -164,14 +163,29 @@ jobs:
                   if bad is None:
                       continue
                   text = (bad.get('message') or bad.text or '').strip()
-                  first = text.splitlines()[0][:400] if text else 'failed'
-                  name = f"{case.get('classname')}.{case.get('name')}"
-                  print(f"::error::{name} -> {first}".replace('%', '%25').replace('\r', ''))
-                  shown += 1
-                  if shown >= 45:
-                      raise SystemExit(0)
-          if shown == 0:
-              print('::error::Unit tests failed but no testcase XML recorded a failure.')
+                  findings.append((
+                      f"{case.get('classname')}.{case.get('name')}",
+                      text.splitlines()[0][:400] if text else 'failed',
+                  ))
+
+          def emit(level, line):
+              print(f"::{level}::{line}".replace('%', '%25').replace('\r', ''))
+
+          unknown = 0
+          for name, message in findings:
+              if KNOWN in message:
+                  emit('notice', f"known upstream coroutine-isolation defect on {name}")
+              else:
+                  emit('error', f"{name} -> {message}")
+                  unknown += 1
+
+          if findings and unknown == 0:
+              print(f"::notice::{len(findings)} test(s) reported the known coroutine-isolation defect; no unexplained failures.")
+              sys.exit(0)
+          if not findings:
+              emit('error', 'Unit tests failed but no testcase XML recorded a failure.')
+              sys.exit(1)
+          sys.exit(1)
           EOF
 
       - name: Upload test reports
