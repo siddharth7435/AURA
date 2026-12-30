@@ -13,9 +13,14 @@ import android.graphics.Color
 import android.util.Log
 import android.view.View
 import android.webkit.WebResourceRequest
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +77,8 @@ internal fun AuraVisualiser(
     val analysis: AuraAnalysisSource = analyserOverride ?: AuraSpectrumAnalyser
     var webView by remember { mutableStateOf<WebView?>(null) }
     var pageReady by remember { mutableStateOf(false) }
+    /** Non-null when the page could not start; surfaced instead of a black screen. */
+    var failure by remember { mutableStateOf<String?>(null) }
 
     // The push loop reads these through latest-state so it never needs restarting
     // when only the position or title changed.
@@ -89,50 +96,73 @@ internal fun AuraVisualiser(
         )
     }
 
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            WebView(context).apply {
-                settings.javaScriptEnabled = true
-                // No storage, no geolocation, no popups: this page needs none of it.
-                settings.domStorageEnabled = false
-                settings.setGeolocationEnabled(false)
-                settings.javaScriptCanOpenWindowsAutomatically = false
-                settings.mediaPlaybackRequiresUserGesture = true
-                settings.cacheMode = WebSettings.LOAD_NO_CACHE
-                settings.allowContentAccess = false
-                // Needed to read file:///android_asset; cross-origin file reads stay off.
-                settings.allowFileAccess = true
-                settings.allowFileAccessFromFileURLs = false
-                settings.allowUniversalAccessFromFileURLs = false
-                settings.setSupportZoom(false)
-                settings.builtInZoomControls = false
-                setBackgroundColor(Color.TRANSPARENT)
-                setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                isVerticalScrollBarEnabled = false
-                isHorizontalScrollBarEnabled = false
-                overScrollMode = View.OVER_SCROLL_NEVER
+    Box(modifier) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    // No storage, no geolocation, no popups: this page needs none of it.
+                    settings.domStorageEnabled = false
+                    settings.setGeolocationEnabled(false)
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.mediaPlaybackRequiresUserGesture = true
+                    settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                    settings.allowContentAccess = false
+                    // Needed to read file:///android_asset; cross-origin file reads stay off.
+                    settings.allowFileAccess = true
+                    settings.allowFileAccessFromFileURLs = false
+                    settings.allowUniversalAccessFromFileURLs = false
+                    settings.setSupportZoom(false)
+                    settings.builtInZoomControls = false
+                    setBackgroundColor(Color.TRANSPARENT)
+                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                    isVerticalScrollBarEnabled = false
+                    isHorizontalScrollBarEnabled = false
+                    overScrollMode = View.OVER_SCROLL_NEVER
 
-                webViewClient = object : WebViewClient() {
-                    // Only the packaged asset may load; everything else is dropped.
-                    override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean =
-                        url != VISUALISER_URL && url?.startsWith("file:///android_asset/aura-visualiser/") != true
+                    webViewClient = object : WebViewClient() {
+                        // Only the packaged asset may load; everything else is dropped.
+                        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean =
+                            url != VISUALISER_URL && url?.startsWith("file:///android_asset/aura-visualiser/") != true
 
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView?,
-                        request: WebResourceRequest?,
-                    ): Boolean {
-                        val url = request?.url?.toString() ?: return true
-                        return !url.startsWith("file:///android_asset/aura-visualiser/")
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                        ): Boolean {
+                            val url = request?.url?.toString() ?: return true
+                            return !url.startsWith("file:///android_asset/aura-visualiser/")
+                        }
                     }
-                }
 
-                addJavascriptInterface(bridge, "AuraNative")
-                loadUrl(VISUALISER_URL)
-                webView = this
+                    addJavascriptInterface(bridge, "AuraNative")
+                    loadUrl(VISUALISER_URL)
+                    webView = this
+                }
+            },
+        )
+
+            if (failure != null) {
+                // Never leave a silent black screen: say the visualiser could not
+                // start and keep the reason in the logs (tag: AuraVisualiser).
+                androidx.compose.material3.Text(
+                    text = "Visualiser unavailable",
+                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.Center),
+                )
             }
-        },
-    )
+        }
+
+
+    // The bridge calls back on ready; if it never does, say so rather than
+    // leaving the screen black with no explanation.
+    LaunchedEffect(webView) {
+        delay(8_000L)
+        if (!pageReady) {
+            failure = failure ?: "page did not signal ready"
+            Log.e(TAG, "visualiser page did not become ready within 8s")
+        }
+    }
 
     // Push spectrum + transport at a fixed cadence while the page is alive.
     LaunchedEffect(webView, pageReady) {
