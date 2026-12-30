@@ -74,6 +74,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads android-all-instrumented jars per SDK at test time.
+      # A run failed on "Failed to fetch maven artifact ..." with no code change,
+      # so those jars are cached to stop transient fetch failures from failing
+      # the build.
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-${{ runner.os }}-
+
       - name: Make wrapper executable
         run: chmod +x gradlew
 
@@ -328,6 +339,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # gh shells out to git to resolve the repository and create the tag;
+      # without a checkout it fails with "fatal: not a git repository".
+      - uses: actions/checkout@v4
+
       - name: Download debug APK
         uses: actions/download-artifact@v4
         with:
@@ -388,17 +403,20 @@ jobs:
 
           # Recreate rather than edit: a tag that never moves would leave the APK
           # attached to an older commit, which would misstate the download.
-          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 && \
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag \
+            >/dev/null 2>&1 && \
             echo "::notice::deleted the previous $TAG release" || \
             echo "::notice::no previous $TAG release to delete"
 
           run_gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "AURA Music - debug build (unsigned)" \
             --notes-file notes.md \
             --prerelease || exit 1
 
-          run_gh release upload "$TAG" "$APK" SHA256SUMS.txt BUILD-INFO.txt --clobber || exit 1
+          run_gh release upload "$TAG" "$APK" SHA256SUMS.txt BUILD-INFO.txt \
+            --repo "$GITHUB_REPOSITORY" --clobber || exit 1
 
       - name: Attach test reports
         env:
