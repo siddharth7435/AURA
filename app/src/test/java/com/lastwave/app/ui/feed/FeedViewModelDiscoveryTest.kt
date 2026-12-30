@@ -101,6 +101,18 @@ class FeedViewModelDiscoveryTest {
         assertThat(vm.discoveryTracks.value).isEmpty()
     }
 
+    /**
+     * FeedViewModel loads discovery on Dispatchers.IO, so its constructor returns
+     * before the tracks land and an immediate assertion races that thread. The
+     * loading flag is set synchronously before the coroutine starts, so waiting on
+     * it is the deterministic signal available without changing the ViewModel's
+     * dispatcher.
+     */
+    private fun awaitDiscoverySettled(vm: FeedViewModel, timeoutMs: Long = 5_000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (vm.isDiscoveryLoading.value && System.currentTimeMillis() < deadline) Thread.sleep(10)
+    }
+
     @Test
     fun loadDiscovery_populatesDiscoveryTracks() {
         val mockTrack = GeneratedTrack("Discovery Song", "Discovery Artist", "https://artwork.url")
@@ -122,6 +134,7 @@ class FeedViewModelDiscoveryTest {
             previewQueueRepository,
         )
 
+        awaitDiscoverySettled(viewModel)
         assertThat(viewModel.discoveryTracks.value).containsExactly(mockTrack)
     }
 
@@ -146,6 +159,7 @@ class FeedViewModelDiscoveryTest {
             previewQueueRepository,
         )
 
+        awaitDiscoverySettled(viewModel)
         assertThat(viewModel.discoveryTracks.value).isEmpty()
     }
 
