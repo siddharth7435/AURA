@@ -315,3 +315,83 @@ jobs:
           name: aura-music-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+  # The workflow artifacts expire and are only reachable from a signed-in
+  # Actions page. This publishes the same debug APK to a rolling GitHub Release,
+  # so there is a stable, linkable download. It is an UNSIGNED DEBUG build and
+  # the release notes say so; it is never presented as a production release.
+  publish-debug:
+    name: Publish debug APK (rolling release)
+    needs: [ debug ]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: aura-music-debug-apk
+          path: apk
+
+      - name: Download test reports
+        uses: actions/download-artifact@v4
+        with:
+          name: aura-music-test-reports
+          path: reports
+        continue-on-error: true
+
+      - name: Checksum
+        run: |
+          set -euo pipefail
+          APK=$(ls apk/*.apk | head -n1)
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          sha256sum "$APK" | tee SHA256SUMS.txt
+          {
+            echo "sha256: $(cut -d' ' -f1 SHA256SUMS.txt)"
+            echo "size: $(stat -c%s "$APK") bytes"
+            echo "commit: $GITHUB_SHA"
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > BUILD-INFO.txt
+
+      - name: Publish to rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=debug-latest
+          cat > notes.md <<'EOF'
+          Rolling build of AURA Music, republished on every green `main` build.
+
+          **This is an unsigned DEBUG APK.** It is debuggable, it is not a
+          production release, and it has not been run on a physical device or
+          emulator by the build pipeline. It is published because it is genuinely
+          built from this commit - not because its runtime behaviour is verified.
+
+          See `docs/HANDOVER.md` and `docs/LIMITATIONS.md` in the repository for
+          exactly what is and is not proven.
+          EOF
+          # Recreate rather than edit: a tag that never moves would leave the
+          # APK attached to an older commit, which would misstate what the
+          # download actually is.
+          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "AURA Music - debug build (unsigned)" \
+            --notes-file notes.md \
+            --prerelease
+          gh release upload "$TAG" "$APK" SHA256SUMS.txt BUILD-INFO.txt --clobber
+
+      - name: Attach test reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -d reports ] && [ -n "$(ls -A reports 2>/dev/null)" ]; then
+            ( cd reports && zip -qr ../test-reports.zip . ) || true
+            if [ -f test-reports.zip ]; then
+              gh release upload debug-latest test-reports.zip --clobber
+            fi
+          else
+            echo "No test reports to attach."
+          fi
