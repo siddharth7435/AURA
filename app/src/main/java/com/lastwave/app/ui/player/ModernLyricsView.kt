@@ -626,7 +626,21 @@ fun ModernLyricsPanel(
                     }
 
                     is LyricsUiState.Idle -> {
-                        Box(Modifier.fillMaxSize())
+                        // Upstream draws an empty Box here, so tapping the Lyrics
+                        // tab with no lyrics request in flight showed a black
+                        // rectangle with only the player chrome around it. State
+                        // the situation instead of showing nothing.
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = androidx.compose.ui.res.stringResource(
+                                    com.lastwave.app.R.string.wave_widget_nothing_playing,
+                                ),
+                                color = playerForeground.copy(alpha = 0.65f),
+                            )
+                        }
                     }
                 }
             }

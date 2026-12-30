@@ -55,7 +55,13 @@ function onState(state: PlaybackState): void {
   if (state.playing && !wasPlaying) clock.anchoredAt = performance.now();
 
   bubble.setPlaying(state.playing);
-  if (!state.playing) idleEl!.classList.remove('visible');
+  // An idle bubble must say why it is idle. Silently hiding the hint left the
+  // screen showing a dim sphere on black, which reads as a broken screen.
+  if (state.playing) {
+    idleEl!.classList.remove('visible');
+  } else if (!lyrics.hasLines()) {
+    setIdleVisible(true, state.title ? `${state.title} \u00b7 paused` : 'Nothing playing');
+  }
 }
 
 const bridge = createBridge({
@@ -120,6 +126,7 @@ window.addEventListener('error', (event) => {
 });
 
 if (isNativeShell()) {
+  setIdleVisible(true, 'Waiting for playback');
   bridge.ready();
 } else {
   // Browser preview (npm run dev) without the Android shell: show the idle
