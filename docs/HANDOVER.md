@@ -28,9 +28,14 @@ AURA Music. Package `com.aura.music`. Branch `main`, last code build
 | `aura-music-test-reports` | 1,027,938 B |
 | `aura-music-build-logs` | 641,253 B |
 
-**Download the APK from the run page.** It is *not* in Drive: the authoring
-environment could not reach GitHub's artifact storage, so the binary was never in
-hand and was not re-uploaded. Nothing was fabricated to fill the gap.
+**Download the APK here:** https://github.com/siddharth7435/AURA/releases/tag/debug-latest
+(`app-debug.apk`, 179,915,490 B, with `SHA256SUMS.txt`, `BUILD-INFO.txt` and
+`test-reports.zip`).
+
+That release is published automatically by CI on every green `main` build, is
+marked as a prerelease, and is titled "debug build (unsigned)". It is still not in
+Drive: the authoring environment cannot reach GitHub's download hosts, so the
+binary was never in hand and was not re-uploaded. Nothing was fabricated.
 
 ## 3. Test results
 
@@ -77,7 +82,7 @@ compiles into an APK with them intact.
 | No runtime verification at all | No device, emulator or headless browser in the authoring environment. Compilation is proven; behaviour is not. |
 | No signed release APK | No `SIGNING_KEY`, keystore or password exists. A debug build is not presented as a release. |
 | Bubble lyrics after track change while the bubble is foreground | The feed is a snapshot published by the player host; fixing it means giving the bubble its own lyric load path. |
-| APK not in Drive | Artifact storage unreachable from the authoring environment; see §2. |
+| APK not in Drive | GitHub's download hosts are unreachable from the authoring environment; the APK is on the GitHub release instead, see §2. |
 | Screenshots | Nothing could be rendered or captured. The Drive `Screenshots` folder is empty by necessity. |
 | Package id residue | Code lives under `com.lastwave.app` packages while the application id is `com.aura.music`; renaming packages would churn every file for no functional gain. |
 | One tolerated test signature | Upstream defect, not AURA's; annotated every run. |
