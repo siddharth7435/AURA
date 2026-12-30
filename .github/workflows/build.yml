@@ -358,29 +358,47 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           TAG=debug-latest
+
+          # Every gh call reports its own failure as an annotation: Actions logs
+          # are not reachable from the environment that maintains this workflow,
+          # so a bare "exit code 1" would be undiagnosable.
+          run_gh() {
+            if ! out=$(gh "$@" 2>&1); then
+              echo "::error::gh $* failed: ${out//$'\n'/ }"
+              return 1
+            fi
+            echo "$out"
+          }
+
           cat > notes.md <<'EOF'
           Rolling build of AURA Music, republished on every green `main` build.
 
           **This is an unsigned DEBUG APK.** It is debuggable, it is not a
-          production release, and it has not been run on a physical device or
-          emulator by the build pipeline. It is published because it is genuinely
-          built from this commit - not because its runtime behaviour is verified.
+          production release, and the pipeline has not run it on a physical
+          device or emulator. It is published because it is genuinely built from
+          this commit - not because its runtime behaviour is verified.
 
           See `docs/HANDOVER.md` and `docs/LIMITATIONS.md` in the repository for
           exactly what is and is not proven.
           EOF
-          # Recreate rather than edit: a tag that never moves would leave the
-          # APK attached to an older commit, which would misstate what the
-          # download actually is.
-          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
-          gh release create "$TAG" \
+
+          echo "::notice::token permissions: $(gh api "repos/$GITHUB_REPOSITORY" --jq '.permissions|tostring' 2>&1)"
+
+          # Recreate rather than edit: a tag that never moves would leave the APK
+          # attached to an older commit, which would misstate the download.
+          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 && \
+            echo "::notice::deleted the previous $TAG release" || \
+            echo "::notice::no previous $TAG release to delete"
+
+          run_gh release create "$TAG" \
             --target "$GITHUB_SHA" \
             --title "AURA Music - debug build (unsigned)" \
             --notes-file notes.md \
-            --prerelease
-          gh release upload "$TAG" "$APK" SHA256SUMS.txt BUILD-INFO.txt --clobber
+            --prerelease || exit 1
+
+          run_gh release upload "$TAG" "$APK" SHA256SUMS.txt BUILD-INFO.txt --clobber || exit 1
 
       - name: Attach test reports
         env:
