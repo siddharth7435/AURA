@@ -100,6 +100,27 @@ on the pull request (run 52587783588, commit `adee785`, success) and then on
 `main`: run [52589275061](https://github.com/siddharth7435/AURA/actions/runs/52589275061)
 at `a86826f` succeeded, producing the artifacts listed above.
 
+## Published APK
+
+`main` at `fcfdbaf` ([run 52672652364](https://github.com/siddharth7435/AURA/actions/runs/52672652364))
+published the APK to a rolling prerelease, so it no longer exists only as an
+expiring workflow artifact:
+
+| Asset | Size |
+|---|---|
+| `app-debug.apk` | 179,915,490 B |
+| `SHA256SUMS.txt` | 84 B |
+| `BUILD-INFO.txt` | 212 B |
+| `test-reports.zip` | 1,167,622 B |
+
+**https://github.com/siddharth7435/AURA/releases/tag/debug-latest**
+
+The asset is larger than the workflow artifact because artifacts are served as a
+compressed archive. The release is a **prerelease** and its title says
+"debug build (unsigned)"; it is rebuilt from whatever commit last passed on
+`main`, and the tag is recreated each time so it cannot point at an older commit
+than the APK attached to it.
+
 ## Reproduction
 
 ```bash
