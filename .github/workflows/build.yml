@@ -221,17 +221,15 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import base64
           lines = Path('release.log').read_text(errors='replace').splitlines()
-          def emit(message):
-            message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-            print('::error::' + message[:12000])
-          for index, line in enumerate(lines):
-            if '* What went wrong:' in line:
-              # R8 prints its actual errors before Gradle's generic failure block.
-              emit('\n'.join(lines[max(0, index - 220):index + 4])[-12000:])
-              break
-          else:
-            emit('\n'.join(lines[-60:]))
+          end = next((i for i, line in enumerate(lines) if '* What went wrong:' in line), len(lines))
+          payload = '\n'.join(lines[max(0, end - 350):end]).encode()
+          chunks = [payload[i:i + 2500] for i in range(0, len(payload), 2500)] or [b'']
+          chunks = chunks[-6:]
+          for index, chunk in enumerate(chunks):
+            encoded = base64.b64encode(chunk).decode()
+            print(f'::notice::AURA_RELEASE_LOG|{index}|{len(chunks)}|{encoded}')
           PY
       - name: Upload release logs
         if: always()
