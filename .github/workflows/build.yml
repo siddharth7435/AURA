@@ -5,6 +5,12 @@ on:
     branches: [arena/3951e57f-aura]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_apk:
+        description: Create or update the private draft release unsigned-ci with the unsigned APK
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -155,6 +161,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     needs: android
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -213,3 +221,16 @@ jobs:
           name: aura-music-release-apk-${{ steps.signing.outputs.configured == 'true' && 'signed' || 'unsigned' }}
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+      - name: Publish unsigned APK to private draft release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_apk && steps.signing.outputs.configured != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view unsigned-ci --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create unsigned-ci --repo "${{ github.repository }}" \
+              --draft --prerelease --target "${{ github.sha }}" \
+              --title "AURA Music - unsigned CI" \
+              --notes "Private draft release for unsigned CI APK delivery."
+          fi
+          gh release upload unsigned-ci app/build/outputs/apk/release/*.apk \
+            --repo "${{ github.repository }}" --clobber
