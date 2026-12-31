@@ -42,6 +42,9 @@ class LyricsRepository(private val http: AuraHttpClient, private val library: Li
         }
     }
 
+    /** Uses a real cached or network lyric when available, otherwise an explicitly labeled original fallback. */
+    suspend fun lyricsWithFallback(track: Track): Lyrics = lyrics(track) ?: GeneratedLyrics.generate(track)
+
     fun parseSynced(raw: String): List<LyricsLine> = raw.lineSequence().flatMap { line ->
         val matches = timestamp.findAll(line).toList()
         val text = line.replace(timestamp, "").trim()

@@ -87,6 +87,7 @@ data class Lyrics(
     val syncedLines: List<LyricsLine>,
     val plainText: String?,
     val source: String,
+    val isGenerated: Boolean = false,
 )
 
 data class PlaybackUiState(

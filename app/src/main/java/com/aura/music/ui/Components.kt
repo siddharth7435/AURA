@@ -172,45 +172,55 @@ fun MediaCard(title: String, subtitle: String?, artworkUrl: String?, onClick: ()
 @Composable
 fun MiniPlayer(state: PlaybackUiState, onOpen: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit) {
     val track = state.currentTrack ?: return
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onOpen).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    LiquidGlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        onClick = onOpen,
     ) {
-        AuraArtwork(track.artworkUrl, Modifier.size(46.dp), rounded = 10)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-            Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AuraArtwork(track.artworkUrl, Modifier.size(46.dp), rounded = 10)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            }
+            IconButton(onClick = onPlayPause) {
+                Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (state.isPlaying) "Pause" else "Play")
+            }
+            IconButton(onClick = onNext) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next") }
         }
-        IconButton(onClick = onPlayPause) {
-            Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (state.isPlaying) "Pause" else "Play")
-        }
-        IconButton(onClick = onNext) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next") }
     }
 }
 
 @Composable
 fun AuraBottomBar(route: String, onNavigate: (String) -> Unit) {
-    NavigationBar(containerColor = AuraBackground) {
-        val items = listOf(
-            Triple("home", "Home", Icons.Rounded.Home),
-            Triple("search", "Search", Icons.Rounded.Search),
-            Triple("library", "Library", Icons.Rounded.LibraryMusic),
-            Triple("profile", "Profile", Icons.Rounded.Person),
-        )
-        items.forEach { (destination, label, icon) ->
-            NavigationBarItem(
-                selected = route == destination,
-                onClick = { onNavigate(destination) },
-                icon = { Icon(icon, contentDescription = label) },
-                label = { Text(label, fontSize = 11.sp) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
+    LiquidGlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        NavigationBar(containerColor = androidx.compose.ui.graphics.Color.Transparent) {
+            val items = listOf(
+                Triple("home", "Home", Icons.Rounded.Home),
+                Triple("search", "Search", Icons.Rounded.Search),
+                Triple("library", "Library", Icons.Rounded.LibraryMusic),
+                Triple("profile", "Profile", Icons.Rounded.Person),
             )
+            items.forEach { (destination, label, icon) ->
+                NavigationBarItem(
+                    selected = route == destination,
+                    onClick = { onNavigate(destination) },
+                    icon = { Icon(icon, contentDescription = label) },
+                    label = { Text(label, fontSize = 11.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                )
+            }
         }
     }
 }

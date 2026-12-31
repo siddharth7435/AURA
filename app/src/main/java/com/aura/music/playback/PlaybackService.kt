@@ -3,6 +3,7 @@ package com.aura.music.playback
 import android.content.Context
 import android.media.audiofx.Equalizer
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -12,6 +13,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.aura.music.AuraApplication
+import com.aura.music.data.AuraSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,8 +26,9 @@ class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
     private var equalizer: Equalizer? = null
-    private var bassDb = 0f
-    private var trebleDb = 0f
+    private var latestSettings = AuraSettings()
+    private var currentMediaId: String? = null
+    private var adaptedMediaId: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -49,28 +52,64 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player?.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                maybeAdaptEqualizer()
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                currentMediaId = mediaItem?.mediaId
+                adaptedMediaId = null
+                applyEqualizer(latestSettings, null)
+            }
+
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 equalizer?.release()
                 equalizer = null
-                applyEqualizer(bassDb, trebleDb)
+                applyEqualizer(latestSettings, container.analysis.analysis.value)
             }
         })
         session = MediaSession.Builder(this, player!!).setId("aura-playback").build()
         serviceScope.launch {
             container.settings.settings.collect { value ->
-                bassDb = value.bassDb
-                trebleDb = value.trebleDb
-                applyEqualizer(bassDb, trebleDb)
+                latestSettings = value
+                applyEqualizer(value, container.analysis.analysis.value)
+                maybeAdaptEqualizer()
+            }
+        }
+        serviceScope.launch {
+            container.analysis.analysis.collect { analysis ->
+                if (
+                    latestSettings.bassIntelligenceEnabled &&
+                    currentMediaId != null &&
+                    adaptedMediaId != currentMediaId &&
+                    analysis.available &&
+                    analysis.amplitude > 0.02f
+                ) {
+                    adaptedMediaId = currentMediaId
+                    applyEqualizer(latestSettings, analysis)
+                }
             }
         }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
-    private fun applyEqualizer(bass: Float, treble: Float) {
+    private fun maybeAdaptEqualizer() {
+        val currentPlayer = player ?: return
+        val mediaId = currentPlayer.currentMediaItem?.mediaId ?: return
+        if (currentMediaId == null) currentMediaId = mediaId
+        if (!latestSettings.bassIntelligenceEnabled || adaptedMediaId == mediaId) return
+        val analysis = (application as AuraApplication).container.analysis.analysis.value
+        if (!analysis.available || analysis.amplitude <= 0.02f) return
+        adaptedMediaId = mediaId
+        applyEqualizer(latestSettings, analysis)
+    }
+
+    private fun applyEqualizer(settings: AuraSettings, analysis: com.aura.music.domain.AudioAnalysis?) {
         val currentPlayer = player ?: return
         val sessionId = currentPlayer.audioSessionId
         if (sessionId == C.AUDIO_SESSION_ID_UNSET) return
+        val profile = BassIntelligence.profile(settings, analysis)
         try {
             if (equalizer == null) equalizer = Equalizer(0, sessionId)
             val effect = equalizer ?: return
@@ -78,8 +117,9 @@ class PlaybackService : MediaSessionService() {
             for (band in 0 until effect.numberOfBands) {
                 val frequency = effect.getCenterFreq(band.toShort()).toInt()
                 val gainDb = when {
-                    frequency < 250 -> bass
-                    frequency >= 4_000 -> treble
+                    frequency < 80 -> profile.subbassDb
+                    frequency < 250 -> profile.bassDb
+                    frequency >= 4_000 -> profile.trebleDb
                     else -> 0f
                 }
                 val level = (gainDb * 100).toInt()

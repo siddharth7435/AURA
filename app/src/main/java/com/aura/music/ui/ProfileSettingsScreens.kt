@@ -80,17 +80,61 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             Text("Settings", style = MaterialTheme.typography.headlineSmall)
         }
         Spacer(Modifier.height(18.dp))
-        Text("Audio clarity", style = MaterialTheme.typography.titleLarge)
-        Text("One Android equalizer is attached to the playback session. Automatic normalisation is off.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-        Spacer(Modifier.height(18.dp))
-        Text("Bass · ${"%.1f".format(settings.bassDb)} dB")
-        Slider(value = settings.bassDb, onValueChange = { viewModel.setEq(it, settings.trebleDb) }, valueRange = -12f..12f)
-        Text("Treble · ${"%.1f".format(settings.trebleDb)} dB")
-        Slider(value = settings.trebleDb, onValueChange = { viewModel.setEq(settings.bassDb, it) }, valueRange = -12f..12f)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { viewModel.setEq(0f, 0f) }) { Text("Flat") }
-            TextButton(onClick = { viewModel.setEq(3f, -1f) }) { Text("Warm") }
-            TextButton(onClick = { viewModel.setEq(-1f, 3f) }) { Text("Bright") }
+        LiquidGlassSurface(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Audio clarity", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Decoded-audio EQ with per-song bass adaptation. Automatic normalisation is off.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Spacer(Modifier.height(18.dp))
+                Text("Sub-bass · ${"%.1f".format(settings.subbassDb)} dB")
+                Slider(
+                    value = settings.subbassDb,
+                    onValueChange = { viewModel.setEq(it, settings.bassDb, settings.trebleDb) },
+                    valueRange = -12f..12f,
+                )
+                Text("Bass · ${"%.1f".format(settings.bassDb)} dB")
+                Slider(
+                    value = settings.bassDb,
+                    onValueChange = { viewModel.setEq(settings.subbassDb, it, settings.trebleDb) },
+                    valueRange = -12f..12f,
+                )
+                Text("Treble · ${"%.1f".format(settings.trebleDb)} dB")
+                Slider(
+                    value = settings.trebleDb,
+                    onValueChange = { viewModel.setEq(settings.subbassDb, settings.bassDb, it) },
+                    valueRange = -12f..12f,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { viewModel.setEq(0f, 0f, 0f) }) { Text("Flat") }
+                    TextButton(onClick = { viewModel.setEq(12f, 3f, 10f) }) { Text("AURA") }
+                    TextButton(onClick = { viewModel.setEq(0f, -1f, 3f) }) { Text("Bright") }
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Bass intelligence", fontWeight = FontWeight.Medium)
+                        Text(
+                            "Adapts bass and treble from decoded audio; sub-bass stays at your chosen level.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                    }
+                    Switch(
+                        checked = settings.bassIntelligenceEnabled,
+                        onCheckedChange = viewModel::setBassIntelligenceEnabled,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Dark liquid glass", fontWeight = FontWeight.Medium)
+                        Text("Use the light crystal theme when off.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    }
+                    Switch(checked = settings.darkTheme, onCheckedChange = viewModel::setDarkTheme)
+                }
+            }
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = 18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

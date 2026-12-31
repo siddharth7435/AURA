@@ -3,6 +3,7 @@ package com.aura.music.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -42,8 +44,11 @@ fun AuraApp(viewModel: MainViewModel) {
         }
     }
 
-    Scaffold(
+    Box(modifier = Modifier.fillMaxSize()) {
+        LiquidBackground(modifier = Modifier.fillMaxSize())
+        Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             Column {
@@ -127,6 +132,7 @@ fun AuraApp(viewModel: MainViewModel) {
                 val id = entry.arguments?.getString("id")?.let { Uri.decode(it) }.orEmpty()
                 RemotePlaylistScreen(viewModel, provider, id, onBack = navController::popBackStack)
             }
+        }
         }
     }
 }

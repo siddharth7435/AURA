@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModelProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.aura.music.ui.AuraApp
 import com.aura.music.ui.AuraTheme
 import com.aura.music.ui.MainViewModel
@@ -17,7 +19,8 @@ class MainActivity : ComponentActivity() {
         val container = (application as AuraApplication).container
         val viewModel = ViewModelProvider(this, MainViewModelFactory(container))[MainViewModel::class.java]
         setContent {
-            AuraTheme { AuraApp(viewModel) }
+            val settings by viewModel.settings.collectAsState()
+            AuraTheme(darkTheme = settings.darkTheme) { AuraApp(viewModel) }
         }
     }
 }

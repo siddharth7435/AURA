@@ -185,13 +185,26 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         lyricsLoading.value = true
         lyricsDetail.value = null
         viewModelScope.launch {
-            lyricsDetail.value = container.lyrics.lyrics(track)
+            lyricsDetail.value = container.lyrics.lyricsWithFallback(track)
             lyricsLoading.value = false
         }
     }
 
+    fun setEq(subbass: Float, bass: Float, treble: Float) {
+        viewModelScope.launch { container.settings.setEq(subbass, bass, treble) }
+    }
+
+    /** Kept for callers of the original two-band API. */
     fun setEq(bass: Float, treble: Float) {
-        viewModelScope.launch { container.settings.setEq(bass, treble) }
+        viewModelScope.launch { container.settings.setEq(bass, bass, treble) }
+    }
+
+    fun setDarkTheme(value: Boolean) {
+        viewModelScope.launch { container.settings.setDarkTheme(value) }
+    }
+
+    fun setBassIntelligenceEnabled(value: Boolean) {
+        viewModelScope.launch { container.settings.setBassIntelligenceEnabled(value) }
     }
 
     fun setVisualiserEnabled(value: Boolean) {

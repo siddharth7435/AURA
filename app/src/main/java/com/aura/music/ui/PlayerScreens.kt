@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -110,12 +111,12 @@ fun NowPlayingScreen(viewModel: MainViewModel, onBack: () -> Unit, onQueue: () -
             return@Column
         }
 
-        if (playback.isPlaying && settings.visualiserEnabled) {
-            AuraVisualizerWebView(
+        if (settings.visualiserEnabled) {
+            AuraWaveBubble(
                 playback = playback,
                 analysis = analysis,
                 lyrics = lyrics,
-                modifier = Modifier.fillMaxWidth().height(350.dp).clip(RoundedCornerShape(28.dp)),
+                modifier = Modifier.fillMaxWidth().height(320.dp),
             )
         } else {
             AuraArtwork(track.artworkUrl, Modifier.fillMaxWidth().height(300.dp), rounded = 26)
@@ -203,29 +204,71 @@ fun LyricsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val playback by viewModel.playback.collectAsState()
     val lyrics by viewModel.lyricsDetail.collectAsState()
     val loading by viewModel.lyricsLoading.collectAsState()
+    val analysis by viewModel.analysis.collectAsState()
     val track = playback.currentTrack
     LaunchedEffect(track?.key) { if (track != null) viewModel.loadLyrics(track) }
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back") }
             Text("Lyrics", style = MaterialTheme.typography.titleLarge)
         }
-        if (track == null) EmptyState("No track selected", "Play a song to load available lyrics.")
-        else if (loading) CircularProgressIndicator(modifier = Modifier.padding(24.dp))
-        else if (lyrics == null) EmptyState("Lyrics unavailable", "LRCLIB did not return lyrics for this recording. AURA does not invent them.")
-        else if (lyrics!!.syncedLines.isEmpty()) {
-            Text(lyrics!!.plainText ?: "No lyrics available", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.verticalScroll(rememberScrollState()))
+        if (track == null) {
+            EmptyState("No track selected", "Play a song to load available lyrics.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                item { Text(track.artist, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                items(lyrics!!.syncedLines.withIndex().toList()) { (index, line) ->
-                    val current = playback.positionMs >= line.startMs && (lyrics!!.syncedLines.getOrNull(index + 1)?.startMs ?: Long.MAX_VALUE) > playback.positionMs
-                    Text(
-                        line.text,
-                        modifier = Modifier.fillMaxWidth().background(if (current) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background).padding(10.dp),
-                        color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = if (current) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+            LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AuraWaveBubble(
+                        playback = playback,
+                        analysis = analysis,
+                        lyrics = lyrics,
+                        modifier = Modifier.fillMaxWidth().height(270.dp),
                     )
+                    Text(track.artist, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (lyrics?.isGenerated == true) {
+                        Text(
+                            "AURA Original · generated lyrics, not a licensed source",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            when {
+                loading -> CircularProgressIndicator(modifier = Modifier.padding(24.dp).align(Alignment.CenterHorizontally))
+                lyrics == null -> EmptyState("Lyrics unavailable", "No real provider returned lyrics for this recording.")
+                lyrics!!.syncedLines.isEmpty() -> Text(
+                    lyrics!!.plainText ?: "No lyrics available",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                else -> {
+                    Text(
+                        "Source · ${lyrics!!.source}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        lyrics!!.syncedLines.forEachIndexed { index, line ->
+                            val current = playback.positionMs >= line.startMs &&
+                                (lyrics!!.syncedLines.getOrNull(index + 1)?.startMs ?: Long.MAX_VALUE) > playback.positionMs
+                            Text(
+                                line.text,
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(if (current) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                                    .padding(12.dp),
+                                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = if (current) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
                 }
             }
         }
