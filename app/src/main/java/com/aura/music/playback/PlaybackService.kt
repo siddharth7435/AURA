@@ -28,7 +28,7 @@ class PlaybackService : MediaSessionService() {
     private var equalizer: Equalizer? = null
     private var latestSettings = AuraSettings()
     private var currentMediaId: String? = null
-    private var adaptedMediaId: String? = null
+    private var lastAdaptationAtMs: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -58,7 +58,9 @@ class PlaybackService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 currentMediaId = mediaItem?.mediaId
-                adaptedMediaId = null
+                lastAdaptationAtMs = 0L
+                // Never analyse the new item with samples left over from the previous item.
+                container.analysis.reset()
                 applyEqualizer(latestSettings, null)
             }
 
@@ -78,16 +80,7 @@ class PlaybackService : MediaSessionService() {
         }
         serviceScope.launch {
             container.analysis.analysis.collect { analysis ->
-                if (
-                    latestSettings.bassIntelligenceEnabled &&
-                    currentMediaId != null &&
-                    adaptedMediaId != currentMediaId &&
-                    analysis.available &&
-                    analysis.amplitude > 0.02f
-                ) {
-                    adaptedMediaId = currentMediaId
-                    applyEqualizer(latestSettings, analysis)
-                }
+                maybeAdaptEqualizer(analysis)
             }
         }
     }
@@ -95,13 +88,19 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     private fun maybeAdaptEqualizer() {
+        maybeAdaptEqualizer((application as AuraApplication).container.analysis.analysis.value)
+    }
+
+    private fun maybeAdaptEqualizer(analysis: com.aura.music.domain.AudioAnalysis) {
         val currentPlayer = player ?: return
         val mediaId = currentPlayer.currentMediaItem?.mediaId ?: return
         if (currentMediaId == null) currentMediaId = mediaId
-        if (!latestSettings.bassIntelligenceEnabled || adaptedMediaId == mediaId) return
-        val analysis = (application as AuraApplication).container.analysis.analysis.value
+        if (currentMediaId != mediaId || !latestSettings.bassIntelligenceEnabled) return
         if (!analysis.available || analysis.amplitude <= 0.02f) return
-        adaptedMediaId = mediaId
+        val now = System.currentTimeMillis()
+        // Analysis arrives frequently; update the audio effect at a bounded, glitch-resistant rate.
+        if (now - lastAdaptationAtMs < 1_500L) return
+        lastAdaptationAtMs = now
         applyEqualizer(latestSettings, analysis)
     }
 

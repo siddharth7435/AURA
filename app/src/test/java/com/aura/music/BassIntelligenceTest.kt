@@ -14,7 +14,7 @@ class BassIntelligenceTest {
         assertEquals(10f, profile.trebleDb, 0.001f)
     }
 
-    @Test fun `decoded energy adapts bass and treble without changing subbass`() {
+    @Test fun `decoded energy adapts bass without changing subbass or treble`() {
         val settings = AuraSettings(
             subbassDb = 12f,
             bassDb = 0f,
@@ -25,7 +25,7 @@ class BassIntelligenceTest {
         val profile = BassIntelligence.profile(settings, analysis)
         assertEquals(12f, profile.subbassDb, 0.001f)
         assertEquals(2.4f, profile.bassDb, 0.001f)
-        assertEquals(8.8f, profile.trebleDb, 0.001f)
+        assertEquals(10f, profile.trebleDb, 0.001f)
     }
 
     @Test fun `disabled intelligence preserves user eq`() {

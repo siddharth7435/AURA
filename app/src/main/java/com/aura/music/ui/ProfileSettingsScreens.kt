@@ -84,7 +84,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Audio clarity", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "Decoded-audio EQ with per-song bass adaptation. Automatic normalisation is off.",
+                    "Decoded-audio EQ with continuous per-song bass adaptation. Automatic normalisation is off.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -117,7 +117,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text("Bass intelligence", fontWeight = FontWeight.Medium)
                         Text(
-                            "Adapts bass and treble from decoded audio; sub-bass stays at your chosen level.",
+                            "Adapts bass from decoded audio; sub-bass and treble stay at your chosen levels.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,
                         )

@@ -15,8 +15,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -30,6 +32,8 @@ fun AuraApp(viewModel: MainViewModel) {
     val backEntry by navController.currentBackStackEntryAsState()
     val route = backEntry?.destination?.route.orEmpty()
     val playback by viewModel.playback.collectAsState()
+    val analysis by viewModel.analysis.collectAsState()
+    val lyrics by viewModel.lyricsDetail.collectAsState()
     val message by viewModel.message.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val googleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -42,6 +46,9 @@ fun AuraApp(viewModel: MainViewModel) {
             snackbar.showSnackbar(it)
             viewModel.clearMessage()
         }
+    }
+    LaunchedEffect(playback.currentTrack?.key) {
+        playback.currentTrack?.let(viewModel::loadLyrics)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -133,6 +140,17 @@ fun AuraApp(viewModel: MainViewModel) {
                 RemotePlaylistScreen(viewModel, provider, id, onBack = navController::popBackStack)
             }
         }
+        }
+        if (playback.isPlaying && playback.currentTrack != null && route != "now_playing" && route != "lyrics") {
+            FloatingPlaybackBubble(
+                playback = playback,
+                analysis = analysis,
+                lyrics = lyrics,
+                onOpen = { navController.navigate("now_playing") },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(
+                    bottom = if (route in topLevel) 170.dp else 90.dp,
+                ),
+            )
         }
     }
 }

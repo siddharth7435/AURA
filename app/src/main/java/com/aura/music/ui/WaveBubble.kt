@@ -1,6 +1,7 @@
 package com.aura.music.ui
 
 import android.provider.Settings
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,23 +28,27 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Canvas
 import com.aura.music.domain.AudioAnalysis
 import com.aura.music.domain.Lyrics
 import com.aura.music.domain.PlaybackUiState
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Native, playback-driven liquid-glass bubble. The canvas is the only continuously animated layer. */
+/** Native, playback-driven liquid-glass bubble. Only the canvas draw phase changes per frame. */
 @Composable
 fun AuraWaveBubble(
     playback: PlaybackUiState,
     analysis: AudioAnalysis,
     lyrics: Lyrics?,
     modifier: Modifier = Modifier,
+    diameter: Dp = 250.dp,
+    compact: Boolean = false,
+    onClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val reduceMotion = remember(context) {
@@ -62,10 +67,15 @@ fun AuraWaveBubble(
     }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        LiquidGlassSurface(modifier = Modifier.size(250.dp), shape = CircleShape) {
+        LiquidGlassSurface(
+            modifier = Modifier.size(diameter),
+            shape = CircleShape,
+            onClick = onClick,
+        ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 val primary = MaterialTheme.colorScheme.primary
                 val secondary = MaterialTheme.colorScheme.secondary
+                val highlight = MaterialTheme.colorScheme.onSurface
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2f, size.height / 2f)
                     val radius = min(size.width, size.height) * 0.37f
@@ -79,7 +89,7 @@ fun AuraWaveBubble(
                         analysis.mid.coerceIn(0f, 1f),
                         analysis.high.coerceIn(0f, 1f),
                     )
-                    val colors = listOf(primary, secondary, Color.White)
+                    val colors = listOf(primary, secondary, highlight)
                     energies.forEachIndexed { layer, energy ->
                         val path = Path()
                         val points = 72
@@ -90,8 +100,8 @@ fun AuraWaveBubble(
                             ) * radius * (0.018f + energy * 0.075f)
                             val r = radius * (0.72f + layer * 0.12f) + wave
                             val point = Offset(
-                                center.x + kotlin.math.cos(angle) * r,
-                                center.y + kotlin.math.sin(angle) * r,
+                                center.x + cos(angle) * r,
+                                center.y + sin(angle) * r,
                             )
                             if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
                         }
@@ -104,7 +114,7 @@ fun AuraWaveBubble(
                     }
                     val arcRadius = radius * 0.94f
                     drawArc(
-                        color = Color.White.copy(alpha = 0.34f),
+                        color = highlight.copy(alpha = 0.34f),
                         startAngle = 205f,
                         sweepAngle = 92f,
                         useCenter = false,
@@ -117,19 +127,24 @@ fun AuraWaveBubble(
                     val index = value.syncedLines.indexOfLast { it.startMs <= playback.positionMs }
                     value.syncedLines.getOrNull(index)
                 }
+                val plainExcerpt = lyrics?.plainText?.lineSequence()
+                    ?.map { it.trim() }
+                    ?.firstOrNull { it.isNotEmpty() }
+                val bubbleText = currentLine?.text ?: plainExcerpt
+                    ?: playback.currentTrack?.title ?: "AURA"
                 Column(
-                    modifier = Modifier.align(Alignment.Center).padding(30.dp),
+                    modifier = Modifier.align(Alignment.Center).padding(if (compact) 12.dp else 30.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = currentLine?.text ?: playback.currentTrack?.title ?: "AURA",
+                        text = bubbleText,
                         color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
-                        maxLines = 3,
+                        maxLines = if (compact) 2 else 3,
                     )
-                    if (playback.currentTrack != null && currentLine == null) {
+                    if (!compact && playback.currentTrack != null && currentLine == null && plainExcerpt == null) {
                         Text(
                             text = playback.currentTrack.artist,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -140,15 +155,36 @@ fun AuraWaveBubble(
                     }
                     if (lyrics?.isGenerated == true) {
                         Text(
-                            text = "AURA ORIGINAL · GENERATED",
+                            text = if (compact) "AI ORIGINAL" else "AURA ORIGINAL · AI-GENERATED",
                             color = MaterialTheme.colorScheme.primary,
-                            fontSize = 9.sp,
+                            fontSize = if (compact) 7.sp else 9.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 12.dp),
+                            modifier = Modifier.padding(top = if (compact) 5.dp else 12.dp),
                         )
                     }
                 }
             }
         }
     }
+}
+
+/** A compact playback-only overlay; the full player and lyrics screens own their larger bubbles. */
+@Composable
+fun FloatingPlaybackBubble(
+    playback: PlaybackUiState,
+    analysis: AudioAnalysis,
+    lyrics: Lyrics?,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!playback.isPlaying || playback.currentTrack == null) return
+    AuraWaveBubble(
+        playback = playback,
+        analysis = analysis,
+        lyrics = lyrics,
+        modifier = modifier.size(112.dp),
+        diameter = 112.dp,
+        compact = true,
+        onClick = onOpen,
+    )
 }

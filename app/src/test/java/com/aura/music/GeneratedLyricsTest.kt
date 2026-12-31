@@ -18,6 +18,7 @@ class GeneratedLyricsTest {
         val lyrics = GeneratedLyrics.generate(track)
         assertTrue(lyrics.isGenerated)
         assertTrue(lyrics.source.contains("generated"))
+        assertTrue(lyrics.source.contains("AI-generated"))
         assertTrue(lyrics.syncedLines.isNotEmpty())
         assertEquals(0L, lyrics.syncedLines.first().startMs)
         assertTrue(lyrics.plainText.orEmpty().contains("Night Drive"))

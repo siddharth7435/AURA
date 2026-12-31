@@ -27,7 +27,7 @@ object GeneratedLyrics {
             trackKey = track.key,
             syncedLines = lines.mapIndexed { index, text -> LyricsLine(startMs = index * 4_000L, text = text) },
             plainText = plain,
-            source = "AURA Original · generated",
+            source = "AURA Original · AI-generated",
             isGenerated = true,
         )
     }

@@ -82,6 +82,32 @@ data class ResolvedStream(
 
 data class LyricsLine(val startMs: Long, val text: String)
 
+/** Requested lyric-source inventory. Only sources with a verified integration are selectable. */
+enum class LyricsProviderId(val label: String, val integrated: Boolean = false) {
+    AUTO("Auto", integrated = true),
+    IRED("Irc.red"),
+    APPLE_MUSIC("Apple Music"),
+    BETTER_LYRICS("BetterLyrics"),
+    QQ_OO_KARAOKE("QQ/OO Karaoke"),
+    MEGALOBIZ("Megalobiz"),
+    SPOTIFY("Spotify"),
+    GENIUS("Genius"),
+    YOULY_PLUS("YouLyPlus"),
+    NETEASE("NetEase"),
+    LRCLIB("LRCLIB", integrated = true),
+    LYRICSPLUS("LyricsPlus"),
+    UNISON("Unison"),
+    YOUTUBE_CAPTIONS("YouTube Captions"),
+    YOUTUBE_MUSIC("YouTube Music"),
+    KUGOU("Kugou"),
+    SYLLABLE_SYNC("Syllable-Sync"),
+}
+
+data class LyricsLoadResult(
+    val lyrics: Lyrics,
+    val errors: List<String> = emptyList(),
+)
+
 data class Lyrics(
     val trackKey: String,
     val syncedLines: List<LyricsLine>,

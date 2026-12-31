@@ -8,6 +8,7 @@ import com.aura.music.domain.Album
 import com.aura.music.domain.Artist
 import com.aura.music.domain.Playlist
 import com.aura.music.domain.ProviderId
+import com.aura.music.domain.LyricsProviderId
 import com.aura.music.domain.SearchResults
 import com.aura.music.domain.Track
 import com.aura.music.data.LocalPlaylist
@@ -45,6 +46,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val remotePlaylistDetail = MutableStateFlow<Playlist?>(null)
     val catalogError = MutableStateFlow<CatalogError>(CatalogError())
     val lyricsDetail = MutableStateFlow<com.aura.music.domain.Lyrics?>(null)
+    val lyricsErrors = MutableStateFlow<List<String>>(emptyList())
     val lyricsLoading = MutableStateFlow(false)
     val accountName = MutableStateFlow(container.account.currentAccount()?.email)
     val googleSignInAvailable: Boolean get() = container.account.clientIdConfigured
@@ -184,9 +186,24 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun loadLyrics(track: Track) {
         lyricsLoading.value = true
         lyricsDetail.value = null
+        lyricsErrors.value = emptyList()
         viewModelScope.launch {
-            lyricsDetail.value = container.lyrics.lyricsWithFallback(track)
-            lyricsLoading.value = false
+            val requestedKey = track.key
+            val result = container.lyrics.lyricsWithFallback(track, settings.value.lyricsProvider)
+            // A slower response for an old track must not replace the current track's lyrics.
+            if (playback.value.currentTrack?.key == requestedKey) {
+                lyricsDetail.value = result.lyrics
+                lyricsErrors.value = result.errors
+                lyricsLoading.value = false
+            }
+        }
+    }
+
+    fun setLyricsProvider(provider: LyricsProviderId) {
+        if (!provider.integrated) return
+        viewModelScope.launch {
+            container.settings.setLyricsProvider(provider)
+            playback.value.currentTrack?.let(::loadLyrics)
         }
     }
 

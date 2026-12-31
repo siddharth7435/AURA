@@ -10,8 +10,9 @@ data class EqProfile(
 )
 
 /**
- * Adapts bass and treble from decoded playback energy while preserving the chosen sub-bass floor.
- * The calculation is pure so it can be tested without an Android audio session.
+ * Adapts only the bass band from decoded playback energy. The enhanced preset's maximum
+ * sub-bass and +10 dB treble remain under the user's control instead of being changed by
+ * the analyser. The calculation is pure so it can be tested without an Android audio session.
  */
 object BassIntelligence {
     fun profile(settings: AuraSettings, analysis: AudioAnalysis?): EqProfile {
@@ -24,7 +25,7 @@ object BassIntelligence {
         return EqProfile(
             subbassDb = settings.subbassDb,
             bassDb = (settings.bassDb + balance * 4f).coerceIn(-12f, 12f),
-            trebleDb = (settings.trebleDb - balance * 2f).coerceIn(-12f, 12f),
+            trebleDb = settings.trebleDb,
         )
     }
 }

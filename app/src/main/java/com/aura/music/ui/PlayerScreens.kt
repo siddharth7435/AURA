@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import com.aura.music.domain.LyricsProviderId
 import com.aura.music.domain.PlaybackUiState
 import com.aura.music.domain.Track
 import kotlinx.coroutines.delay
@@ -76,7 +78,6 @@ fun NowPlayingScreen(viewModel: MainViewModel, onBack: () -> Unit, onQueue: () -
     var showPlaylistPicker by remember { mutableStateOf(false) }
     val track = playback.currentTrack
 
-    LaunchedEffect(track?.key) { if (track != null) viewModel.loadLyrics(track) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(500)
@@ -203,16 +204,19 @@ fun QueueScreen(viewModel: MainViewModel, onBack: () -> Unit) {
 fun LyricsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val playback by viewModel.playback.collectAsState()
     val lyrics by viewModel.lyricsDetail.collectAsState()
+    val lyricsErrors by viewModel.lyricsErrors.collectAsState()
     val loading by viewModel.lyricsLoading.collectAsState()
     val analysis by viewModel.analysis.collectAsState()
+    val settings by viewModel.settings.collectAsState()
+    var showProviders by remember { mutableStateOf(false) }
     val track = playback.currentTrack
-    LaunchedEffect(track?.key) { if (track != null) viewModel.loadLyrics(track) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Back") }
-            Text("Lyrics", style = MaterialTheme.typography.titleLarge)
+            Text("Lyrics", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showProviders = true }) { Text("Sources") }
         }
         if (track == null) {
             EmptyState("No track selected", "Play a song to load available lyrics.")
@@ -229,9 +233,15 @@ fun LyricsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().height(270.dp),
                     )
                     Text(track.artist, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Source · ${lyrics?.source ?: settings.lyricsProvider.label}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                     if (lyrics?.isGenerated == true) {
                         Text(
-                            "AURA Original · generated lyrics, not a licensed source",
+                            "AURA Original · AI-generated lyrics, not a licensed source",
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.bodySmall,
                             textAlign = TextAlign.Center,
@@ -239,6 +249,10 @@ fun LyricsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         )
                     }
                 }
+            }
+            lyricsErrors.forEach { error ->
+                Spacer(Modifier.height(10.dp))
+                ErrorMessage(error)
             }
             Spacer(Modifier.height(16.dp))
             when {
@@ -249,11 +263,6 @@ fun LyricsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 else -> {
-                    Text(
-                        "Source · ${lyrics!!.source}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 12.dp),
-                    )
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         lyrics!!.syncedLines.forEachIndexed { index, line ->
                             val current = playback.positionMs >= line.startMs &&
@@ -272,5 +281,39 @@ fun LyricsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (showProviders) {
+        AlertDialog(
+            onDismissRequest = { showProviders = false },
+            title = { Text("Lyrics sources") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()).heightIn(max = 360.dp)) {
+                    Text(
+                        "Only verified public integrations can be selected. Unavailable sources are labeled honestly.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    LyricsProviderId.values().forEach { provider ->
+                        TextButton(
+                            enabled = provider.integrated,
+                            onClick = {
+                                viewModel.setLyricsProvider(provider)
+                                showProviders = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(horizontalAlignment = Alignment.Start) {
+                                Text(provider.label)
+                                if (!provider.integrated) {
+                                    Text("Not integrated", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showProviders = false }) { Text("Close") } },
+        )
     }
 }
