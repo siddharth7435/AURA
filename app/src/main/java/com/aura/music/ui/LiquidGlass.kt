@@ -49,6 +49,7 @@ fun LiquidGlassSurface(
     val clickModifier = onClick?.let { action ->
         Modifier.clickable(
             interactionSource = interactionSource,
+            indication = null,
             onClick = action,
         )
     } ?: Modifier
