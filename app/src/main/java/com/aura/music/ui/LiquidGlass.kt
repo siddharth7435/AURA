@@ -46,10 +46,12 @@ fun LiquidGlassSurface(
     )
     val surface = MaterialTheme.colorScheme.surface
     val primary = MaterialTheme.colorScheme.primary
-    val clickModifier = if (onClick == null) Modifier else Modifier.clickable(
-        interactionSource = interactionSource,
-        onClick = onClick,
-    )
+    val clickModifier = onClick?.let { action ->
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            onClick = action,
+        )
+    } ?: Modifier
     Box(
         modifier = modifier
             .then(clickModifier)
