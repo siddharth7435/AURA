@@ -96,7 +96,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.3")
+    // v0.27.1 is Java-only; newer releases require Kotlin 2.5 metadata.
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     implementation("com.google.android.gms:play-services-auth:21.2.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.4")
 

@@ -86,6 +86,7 @@ jobs:
         with:
           name: aura-music-build-logs
           path: |
+            gradle.log
             app/build/outputs/logs/
             app/build/reports/
           if-no-files-found: ignore
