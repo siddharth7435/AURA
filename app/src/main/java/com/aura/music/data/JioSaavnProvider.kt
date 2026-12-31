@@ -107,7 +107,7 @@ class JioSaavnProvider(private val http: AuraHttpClient) : MusicProvider {
             "n" to "20",
             "type" to type.name.lowercase(),
         ))
-        val container = root.obj("results") ?: root
+        val container = (root as? JsonObject)?.obj("results") ?: root
         return when (container) {
             is JsonObject -> container.array("results").mapNotNull { it as? JsonObject }
                 .ifEmpty { container.array("songs").mapNotNull { it as? JsonObject } }

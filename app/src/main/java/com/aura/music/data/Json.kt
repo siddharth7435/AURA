@@ -9,7 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 fun JsonObject.obj(key: String): JsonObject? = get(key) as? JsonObject
 fun JsonObject.array(key: String): List<JsonElement> = (get(key) as? JsonArray)?.toList().orEmpty()
 fun JsonElement?.stringValue(): String? = when (this) {
-    is JsonPrimitive -> jsonPrimitive.contentOrNull?.takeIf { it.isNotBlank() }
+    is JsonPrimitive -> jsonPrimitive.content.takeIf { it.isNotBlank() }
     else -> null
 }
 fun JsonObject.string(vararg keys: String): String? = keys.firstNotNullOfOrNull { get(it).stringValue() }

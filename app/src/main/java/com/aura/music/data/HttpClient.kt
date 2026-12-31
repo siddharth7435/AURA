@@ -112,7 +112,7 @@ class AuraHttpClient(private val client: OkHttpClient) {
                 response.use {
                     val result = HttpResult(
                         code = it.code,
-                        body = it.body.string(),
+                        body = it.body?.string().orEmpty(),
                         headers = it.headers.toMultimap(),
                     )
                     continuation.resume(result)
