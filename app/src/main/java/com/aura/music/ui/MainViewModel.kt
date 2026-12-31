@@ -194,6 +194,20 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.settings.setVisualiserEnabled(value) }
     }
 
+    fun importLocalAudio(uri: android.net.Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val track = container.localImporter.import(uri)
+                container.library.saveTracks(listOf(track))
+                track
+            }.onSuccess { track ->
+                message.value = "Imported ${track.title}"
+            }.onFailure {
+                message.value = it.message ?: "Could not import the selected audio"
+            }
+        }
+    }
+
     fun googleSignInIntent(): android.content.Intent? = container.account.signInIntent()
 
     fun handleGoogleResult(data: android.content.Intent?) {

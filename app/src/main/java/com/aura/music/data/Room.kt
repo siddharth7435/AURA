@@ -256,6 +256,76 @@ interface DownloadDao {
     suspend fun delete(trackKey: String)
 }
 
+private fun SupportSQLiteDatabase.ensureColumn(table: String, column: String, definition: String) {
+    val cursor = query("PRAGMA table_info($table)")
+    val exists = try {
+        val nameIndex = cursor.getColumnIndexOrThrow("name")
+        var found = false
+        while (cursor.moveToNext()) {
+            if (cursor.getString(nameIndex) == column) {
+                found = true
+                break
+            }
+        }
+        found
+    } finally {
+        cursor.close()
+    }
+    if (!exists) execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+}
+
+private fun SupportSQLiteDatabase.createAuraTables() {
+    execSQL(
+        """CREATE TABLE IF NOT EXISTS tracks (
+            key TEXT NOT NULL PRIMARY KEY, provider TEXT NOT NULL, providerId TEXT NOT NULL,
+            title TEXT NOT NULL, artist TEXT NOT NULL, album TEXT, artworkUrl TEXT,
+            durationMs INTEGER, language TEXT, recordingVersion TEXT, favorite INTEGER NOT NULL,
+            lastPlayedAt INTEGER, playCount INTEGER NOT NULL, localUri TEXT
+        )""",
+    )
+    execSQL(
+        """CREATE TABLE IF NOT EXISTS playlists (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL,
+            description TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL
+        )""",
+    )
+    execSQL(
+        """CREATE TABLE IF NOT EXISTS playlist_tracks (
+            playlistId INTEGER NOT NULL, trackKey TEXT NOT NULL, position INTEGER NOT NULL,
+            provider TEXT NOT NULL, providerId TEXT NOT NULL, title TEXT NOT NULL, artist TEXT NOT NULL,
+            album TEXT, artworkUrl TEXT, durationMs INTEGER, language TEXT, recordingVersion TEXT, localUri TEXT,
+            PRIMARY KEY(playlistId, trackKey)
+        )""",
+    )
+    execSQL(
+        """CREATE TABLE IF NOT EXISTS search_history (
+            query TEXT NOT NULL PRIMARY KEY, searchedAt INTEGER NOT NULL
+        )""",
+    )
+    execSQL(
+        """CREATE TABLE IF NOT EXISTS lyrics (
+            trackKey TEXT NOT NULL PRIMARY KEY, syncedLyrics TEXT, plainText TEXT,
+            source TEXT NOT NULL, fetchedAt INTEGER NOT NULL
+        )""",
+    )
+    execSQL(
+        """CREATE TABLE IF NOT EXISTS downloads (
+            trackKey TEXT NOT NULL PRIMARY KEY, filePath TEXT NOT NULL, progress REAL NOT NULL,
+            state TEXT NOT NULL, error TEXT, updatedAt INTEGER NOT NULL
+        )""",
+    )
+}
+
+private fun SupportSQLiteDatabase.ensureAuraColumns() {
+    ensureColumn("tracks", "recordingVersion", "TEXT")
+    ensureColumn("tracks", "favorite", "INTEGER NOT NULL DEFAULT 0")
+    ensureColumn("tracks", "lastPlayedAt", "INTEGER")
+    ensureColumn("tracks", "playCount", "INTEGER NOT NULL DEFAULT 0")
+    ensureColumn("tracks", "localUri", "TEXT")
+    ensureColumn("playlist_tracks", "recordingVersion", "TEXT")
+    ensureColumn("playlist_tracks", "localUri", "TEXT")
+}
+
 @Database(
     entities = [TrackEntity::class, PlaylistEntity::class, PlaylistTrackEntity::class,
         SearchHistoryEntity::class, LyricsEntity::class, DownloadEntity::class],
@@ -272,7 +342,8 @@ abstract class AuraDatabase : RoomDatabase() {
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(database: SupportSQLiteDatabase) {
-                database.execSQL("ALTER TABLE tracks ADD COLUMN recordingVersion TEXT")
+                database.createAuraTables()
+                database.ensureAuraColumns()
             }
         }
 

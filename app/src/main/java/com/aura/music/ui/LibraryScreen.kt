@@ -1,5 +1,7 @@
 package com.aura.music.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +48,9 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylist: (Int) -> Unit) {
     val favouriteKeys = favourites.map { it.key }.toSet()
     var showCreate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
+    val importAudio = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach(viewModel::importLocalAudio)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
@@ -97,10 +102,16 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylist: (Int) -> Unit) {
                 TrackRow(track, onClick = { viewModel.play(track) }, onFavourite = { viewModel.toggleFavourite(track) }, favourite = track.key in favouriteKeys)
             }
         }
-        item { SectionHeader("Device Music") }
+        item {
+            SectionHeader(
+                "Device Music",
+                action = "Import audio",
+                onAction = { importAudio.launch(arrayOf("audio/*")) },
+            )
+        }
         val localTracks = tracks.filter { it.provider == ProviderId.LOCAL }
         if (localTracks.isEmpty()) {
-            item { Text("No device music has been added to AURA.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Import audio files you own to play them locally.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             items(localTracks, key = { it.key }) { track -> TrackRow(track, onClick = { viewModel.play(track) }) }
         }

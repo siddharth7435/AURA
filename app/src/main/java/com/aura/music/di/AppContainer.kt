@@ -7,6 +7,7 @@ import com.aura.music.data.GoogleAccountManager
 import com.aura.music.data.JioSaavnProvider
 import com.aura.music.data.LibraryRepository
 import com.aura.music.data.LyricsRepository
+import com.aura.music.data.LocalMusicImporter
 import com.aura.music.data.MusicRepository
 import com.aura.music.data.NewPipeStreamResolver
 import com.aura.music.data.SettingsRepository
@@ -36,6 +37,7 @@ class AppContainer(context: Context) {
     val library: LibraryRepository by lazy { LibraryRepository(database) }
     val settings: SettingsRepository by lazy { SettingsRepository(appContext) }
     val account: GoogleAccountManager by lazy { GoogleAccountManager(appContext) }
+    val localImporter: LocalMusicImporter by lazy { LocalMusicImporter(appContext) }
     val analysis: SpectrumAnalyzer by lazy { SpectrumAnalyzer() }
     val lyrics: LyricsRepository by lazy { LyricsRepository(http, library) }
     val music: MusicRepository by lazy {
