@@ -15,6 +15,7 @@ val googleClientId = (project.findProperty("GOOGLE_SERVER_CLIENT_ID") as? String
 android {
     namespace = "com.aura.music"
     compileSdk = 35
+    ndkVersion = "26.1.10909125"
 
     defaultConfig {
         applicationId = "com.aura.music"

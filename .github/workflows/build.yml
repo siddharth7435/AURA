@@ -40,6 +40,7 @@ jobs:
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n1)
           yes | "$SDKMANAGER" --licenses >/dev/null || true
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "ndk;26.1.10909125" >/dev/null
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests and debug APK
         run: |
@@ -189,6 +190,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Accept Android SDK licenses and install NDK
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n1)
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "ndk;26.1.10909125" >/dev/null
       - id: signing
         env:
           RELEASE_STORE_FILE: ${{ secrets.RELEASE_STORE_FILE }}
@@ -216,9 +222,15 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           lines = Path('release.log').read_text(errors='replace').splitlines()
+          def emit(message):
+            message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+            print('::error::' + message[:12000])
           for index, line in enumerate(lines):
-            if any(token in line for token in ('e: ', 'error:', 'FAILURE:', 'What went wrong', 'Execution failed', 'Caused by:')):
-              print('::error::' + '\n'.join(lines[max(0, index - 1):index + 3])[:2400])
+            if '* What went wrong:' in line:
+              emit('\n'.join(lines[index:index + 35]))
+              break
+          else:
+            emit('\n'.join(lines[-60:]))
           PY
       - name: Upload release logs
         if: always()
