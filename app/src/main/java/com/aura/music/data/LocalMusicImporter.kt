@@ -72,7 +72,7 @@ class LocalMusicImporter(private val context: Context) {
         } finally {
             runCatching { retriever.release() }
         }
-        return Track(
+        Track(
             provider = ProviderId.LOCAL,
             providerId = Uri.fromFile(target).toString(),
             title = title ?: baseName,
