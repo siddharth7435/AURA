@@ -149,7 +149,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
         Text("Off · AURA preserves the original dynamics.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider(modifier = Modifier.padding(vertical = 18.dp))
         Text("Providers", style = MaterialTheme.typography.titleLarge)
-        Text("JioSaavn · catalog and explicitly returned media URLs", modifier = Modifier.padding(top = 8.dp))
+        Text("JioSaavn · unavailable: automated API access requires valid authorization", modifier = Modifier.padding(top = 8.dp))
         Text("YouTube Music · InnerTube catalog and NewPipe resolution", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("InnerTube is undocumented and may change. Provider availability varies by track and region.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
     }

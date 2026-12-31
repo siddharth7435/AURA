@@ -9,7 +9,7 @@ AURA Music is an independent native Android music player written in Kotlin and J
 - Compose/Material 3 AMOLED design system and original AURA components.
 - Home, unified Search, Library, Profile, Settings, catalog details, Queue, Lyrics, and Now Playing destinations.
 - Room persistence for tracks, favourites, history, playlists, search history, lyrics, and downloads; DataStore preferences for audio and visualiser settings.
-- JioSaavn catalog adapter with conservative recording matching and explicit HTTPS media-URL handling.
+- JioSaavn authorization boundary: automated catalog/lyrics/playback requests are disabled without valid JioSaavn authorization and return an honest error.
 - YouTube Music InnerTube catalog adapter with isolated, versionable parsing and NewPipe Extractor playback resolution.
 - Media3 `MediaSessionService` background playback, queue controls, persistent playback state, and a decoded-PCM spectrum analyser.
 - Offline Vite + TypeScript Canvas2D bubble with timed lyrics and lifecycle-aware rendering.
@@ -34,7 +34,7 @@ CI (`.github/workflows/build.yml`) runs visualiser tests, Android unit tests, Ro
 
 ## Provider and feature honesty
 
-InnerTube is an undocumented protocol and may change. Provider catalog and stream availability depend on the provider, region, account, and track. AURA does not decrypt encrypted media references, bypass DRM or subscription controls, or claim that a catalog result is a playable stream. YouTube Music account/library synchronisation is not implemented and is labeled unsupported in Profile.
+InnerTube is an undocumented protocol and may change. Provider catalog and stream availability depend on the provider, region, account, and track. AURA does not decrypt encrypted media references, bypass DRM or subscription controls, or claim that a catalog result is a playable stream. YouTube Music account/library synchronisation is not implemented and is labeled unsupported in Profile. See [provider research](docs/PROVIDER-RESEARCH.md) for the JioSaavn authorization decision and the requested lyric-source inventory.
 
 The application is under active development. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for the current verification and feature boundary. It is not represented as a completed replacement for every advanced audio, download, casting, Android Auto, or remote-sync feature.
 

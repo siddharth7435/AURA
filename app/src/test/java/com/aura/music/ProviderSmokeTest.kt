@@ -4,9 +4,12 @@ import com.aura.music.data.AuraHttpClient
 import com.aura.music.data.JioSaavnProvider
 import com.aura.music.data.NewPipeStreamResolver
 import com.aura.music.data.YouTubeMusicProvider
+import com.aura.music.domain.ProviderErrorKind
+import com.aura.music.domain.ProviderException
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assume.assumeTrue
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.TimeUnit
@@ -19,13 +22,14 @@ class ProviderSmokeTest {
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    @Test fun `real JioSaavn catalog responds with usable metadata`() {
+    @Test fun `JioSaavn automation is blocked without authorization`() {
         assumeTrue(enabled())
         val provider = JioSaavnProvider(AuraHttpClient(client()))
-        val tracks = runBlocking { provider.searchSongs("Adele") }
-        println("JioSaavn catalog results: ${tracks.size}")
-        assertTrue("Expected a real JioSaavn catalog response", tracks.isNotEmpty())
-        assertTrue("Catalog tracks must include artist metadata", tracks.all { it.artist.isNotBlank() })
+        val error = runCatching { runBlocking { provider.searchSongs("Adele") } }.exceptionOrNull()
+        println("JioSaavn authorization diagnostic: ${error?.message}")
+        assertTrue("Expected an explicit authorization error", error is ProviderException)
+        assertEquals(ProviderErrorKind.UNSUPPORTED, (error as ProviderException).kind)
+        assertTrue(error.message.orEmpty().contains("No catalog, lyrics, or playback request was made"))
     }
 
     @Test fun `real YouTube Music catalog responds with usable metadata`() {

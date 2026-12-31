@@ -15,15 +15,18 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** Native adapter for JioSaavn's observable catalog endpoints. No stream decryption is performed. */
+/**
+ * Authorization boundary for JioSaavn. The official API policy does not grant public automated
+ * access, so no catalog, lyrics, or media request is made without a valid affiliation/agreement.
+ * The pure parser remains available for a future authorized adapter and its parser tests.
+ */
 class JioSaavnProvider(private val http: AuraHttpClient) : MusicProvider {
     override val id = ProviderId.JIOSAAVN
-    override val capabilities = setOf(
-        ProviderCapability.SEARCH,
-        ProviderCapability.PLAYBACK,
-        ProviderCapability.ALBUM_DETAILS,
-        ProviderCapability.ARTIST_DETAILS,
-        ProviderCapability.PLAYLIST_DETAILS,
+    override val capabilities = emptySet<ProviderCapability>()
+
+    private fun unavailable(): Nothing = throw ProviderException(
+        "JioSaavn automated API access is not authorized for AURA. No catalog, lyrics, or playback request was made.",
+        ProviderErrorKind.UNSUPPORTED,
     )
 
     private val headers = mapOf(
@@ -115,17 +118,7 @@ class JioSaavnProvider(private val http: AuraHttpClient) : MusicProvider {
         }
     }
 
-    private suspend fun call(method: String, parameters: Map<String, String>): JsonElement {
-        val url = "https://www.jiosaavn.com/api.php".toHttpUrl().newBuilder()
-            .addQueryParameter("__call", method)
-            .addQueryParameter("_format", "json")
-            .addQueryParameter("_marker", "0")
-            .addQueryParameter("api_version", "4")
-            .addQueryParameter("ctx", "android")
-            .apply { parameters.forEach { (key, value) -> addQueryParameter(key, value) } }
-            .build()
-        return http.getJson(url.toString(), headers, cacheMinutes = if (method == "song.getDetails") 1 else 10)
-    }
+    private suspend fun call(method: String, parameters: Map<String, String>): JsonElement = unavailable()
 
     internal fun parseTrack(value: JsonObject): Track? {
         val id = value.string("id", "song_id", "pids") ?: return null
