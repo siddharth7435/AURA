@@ -15,15 +15,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackEntryAsState
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.aura.music.domain.ProviderId
 
 @Composable
 fun AuraApp(viewModel: MainViewModel) {
     val navController = rememberNavController()
-    val backEntry by navController.currentBackEntryAsState()
+    val backEntry by navController.currentBackStackEntryAsState()
     val route = backEntry?.destination?.route.orEmpty()
     val playback by viewModel.playback.collectAsState()
     val message by viewModel.message.collectAsState()
