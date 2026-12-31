@@ -104,13 +104,15 @@ class LibraryRepository(private val database: AuraDatabase) {
         playlistDao.delete(id)
     }
 
-    /** Returns false for a duplicate instead of silently deleting or replacing a track. */
-    suspend fun addToPlaylist(playlistId: Int, track: Track): Boolean {
+    /** Returns false for a duplicate or missing playlist without leaving orphan rows. */
+    suspend fun addToPlaylist(playlistId: Int, track: Track): Boolean = database.withTransaction {
+        val playlist = playlistDao.byId(playlistId) ?: return@withTransaction false
         saveTracks(listOf(track))
         val position = playlistDao.nextPosition(playlistId)
         val inserted = playlistDao.addTrack(playlistTrack(track, playlistId, position))
-        if (inserted >= 0) playlistDao.update(playlistDao.byId(playlistId)?.copy(updatedAt = System.currentTimeMillis()) ?: return false)
-        return inserted >= 0
+        if (inserted < 0) return@withTransaction false
+        playlistDao.update(playlist.copy(updatedAt = System.currentTimeMillis()))
+        true
     }
 
     suspend fun removeFromPlaylist(playlistId: Int, trackKey: String) {
@@ -118,13 +120,20 @@ class LibraryRepository(private val database: AuraDatabase) {
         playlistDao.byId(playlistId)?.let { playlistDao.update(it.copy(updatedAt = System.currentTimeMillis())) }
     }
 
-    suspend fun reorderPlaylist(playlistId: Int, tracks: List<Track>) = database.withTransaction {
+    suspend fun reorderPlaylist(playlistId: Int, tracks: List<Track>): Boolean = database.withTransaction {
+        val playlist = playlistDao.byId(playlistId) ?: return@withTransaction false
+        val existingKeys = playlistDao.tracksOnce(playlistId).map { it.trackKey }.toSet()
+        val requestedKeys = tracks.map { it.key }
+        if (requestedKeys.size != existingKeys.size || requestedKeys.toSet() != existingKeys) {
+            return@withTransaction false
+        }
         playlistDao.deleteTracks(playlistId)
         tracks.forEachIndexed { index, track ->
             saveTracks(listOf(track))
             playlistDao.addTrack(playlistTrack(track, playlistId, index))
         }
-        playlistDao.byId(playlistId)?.let { playlistDao.update(it.copy(updatedAt = System.currentTimeMillis())) }
+        playlistDao.update(playlist.copy(updatedAt = System.currentTimeMillis()))
+        true
     }
 
     suspend fun addSearch(query: String) {

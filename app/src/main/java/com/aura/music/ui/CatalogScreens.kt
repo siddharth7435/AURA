@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -157,26 +158,36 @@ fun LocalPlaylistScreen(viewModel: MainViewModel, id: Int, onBack: () -> Unit) {
     val playlist by remember(id) { viewModel.playlist(id) }.collectAsState(initial = null)
     var editing by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    val value = playlist ?: return
-    CatalogScaffold(value.name, onBack) {
-        Row {
-            TextButton(onClick = { name = value.name; editing = true }) { Text("Rename") }
-            TextButton(onClick = { viewModel.deletePlaylist(id); onBack() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+    val value = playlist
+    if (value == null) {
+        CatalogScaffold("Playlist", onBack) {
+            EmptyState("Playlist unavailable", "It may have been deleted or is still loading.")
         }
-        Button(onClick = { viewModel.playTracks(value.tracks) }, enabled = value.tracks.isNotEmpty()) { Text("Play playlist") }
-        if (value.tracks.isEmpty()) Text("Add tracks from Search or Now Playing.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        value.tracks.forEachIndexed { index, track ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { TrackRow(track, onClick = { viewModel.play(track) }) }
-                IconButton(onClick = { viewModel.reorderPlaylist(id, value.tracks.toMutableList().apply { add(index - 1, removeAt(index)) }) }, enabled = index > 0) {
-                    Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up")
+        return
+    }
+    CatalogScaffold(value.name, onBack) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Row {
+                    TextButton(onClick = { name = value.name; editing = true }) { Text("Rename") }
+                    TextButton(onClick = { viewModel.deletePlaylist(id); onBack() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                 }
-                IconButton(onClick = { viewModel.reorderPlaylist(id, value.tracks.toMutableList().apply { add(index + 1, removeAt(index)) }) }, enabled = index < value.tracks.lastIndex) {
-                    Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down")
-                }
-                IconButton(onClick = { viewModel.removeFromPlaylist(id, track) }) { Icon(Icons.Rounded.Delete, contentDescription = "Remove") }
+                Button(onClick = { viewModel.playTracks(value.tracks) }, enabled = value.tracks.isNotEmpty()) { Text("Play playlist") }
+                if (value.tracks.isEmpty()) Text("Add tracks from Search or Now Playing.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            HorizontalDivider()
+            itemsIndexed(value.tracks, key = { _, track -> track.key }) { index, track ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { TrackRow(track, onClick = { viewModel.play(track) }) }
+                    IconButton(onClick = { viewModel.reorderPlaylist(id, value.tracks.toMutableList().apply { add(index - 1, removeAt(index)) }) }, enabled = index > 0) {
+                        Icon(Icons.Rounded.ArrowUpward, contentDescription = "Move up")
+                    }
+                    IconButton(onClick = { viewModel.reorderPlaylist(id, value.tracks.toMutableList().apply { add(index + 1, removeAt(index)) }) }, enabled = index < value.tracks.lastIndex) {
+                        Icon(Icons.Rounded.ArrowDownward, contentDescription = "Move down")
+                    }
+                    IconButton(onClick = { viewModel.removeFromPlaylist(id, track) }) { Icon(Icons.Rounded.Delete, contentDescription = "Remove") }
+                }
+                HorizontalDivider()
+            }
         }
     }
     if (editing) {
@@ -184,7 +195,9 @@ fun LocalPlaylistScreen(viewModel: MainViewModel, id: Int, onBack: () -> Unit) {
             onDismissRequest = { editing = false },
             title = { Text("Rename playlist") },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { viewModel.renamePlaylist(id, name); editing = false }) { Text("Save") } },
+            confirmButton = {
+                TextButton(enabled = name.isNotBlank(), onClick = { viewModel.renamePlaylist(id, name); editing = false }) { Text("Save") }
+            },
             dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } },
         )
     }

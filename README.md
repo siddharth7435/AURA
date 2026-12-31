@@ -30,7 +30,7 @@ cd ..
 
 The visualiser build writes the single-file offline bundle to `app/src/main/assets/aura-visualiser/index.html`; it is packaged in the APK and does not need a remote website.
 
-CI (`.github/workflows/build.yml`) runs visualiser tests, Android unit tests, and a debug APK build. A signed release is only produced by a manual workflow when release signing values are configured. No signing key or credential is committed.
+CI (`.github/workflows/build.yml`) runs visualiser tests, Android unit tests, Room schema export validation, and a debug APK build. A manual workflow also runs the opt-in provider catalog smoke tests and assembles a release APK: signed when release signing values are configured, otherwise explicitly unsigned. No signing key or credential is committed.
 
 ## Provider and feature honesty
 

@@ -218,5 +218,12 @@ fun AuraBottomBar(route: String, onNavigate: (String) -> Unit) {
 fun formatDuration(durationMs: Long?): String {
     if (durationMs == null || durationMs <= 0) return "--:--"
     val totalSeconds = durationMs / 1000
-    return String.format(Locale.ROOT, "%d:%02d", totalSeconds / 60, totalSeconds % 60)
+    val hours = totalSeconds / 3_600
+    val minutes = (totalSeconds % 3_600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
+    }
 }

@@ -46,6 +46,7 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylist: (Int) -> Unit) {
     val history by viewModel.history.collectAsState()
     val playlists by viewModel.playlists.collectAsState()
     val favouriteKeys = favourites.map { it.key }.toSet()
+    val recentTracks = (history + tracks).distinctBy { it.key }.take(8)
     var showCreate by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     val importAudio = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -94,11 +95,11 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylist: (Int) -> Unit) {
                 }
             }
         }
-        item { SectionHeader("Recently Added") }
-        if (tracks.isEmpty()) {
-            item { Text("Tracks you play or add to a playlist will be stored here.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { SectionHeader("Recent & saved") }
+        if (recentTracks.isEmpty()) {
+            item { Text("Tracks you play, import, or add to a playlist will appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
-            items((history + tracks).distinctBy { it.key }.take(8), key = { it.key }) { track ->
+            items(recentTracks, key = { it.key }) { track ->
                 TrackRow(track, onClick = { viewModel.play(track) }, onFavourite = { viewModel.toggleFavourite(track) }, favourite = track.key in favouriteKeys)
             }
         }
@@ -125,7 +126,7 @@ fun LibraryScreen(viewModel: MainViewModel, onPlaylist: (Int) -> Unit) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Playlist name") }, singleLine = true)
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = name.isNotBlank(), onClick = {
                     if (name.isNotBlank()) {
                         viewModel.createPlaylist(name) { showCreate = false; name = "" }
                     }

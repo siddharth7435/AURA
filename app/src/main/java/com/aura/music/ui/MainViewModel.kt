@@ -134,7 +134,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun reorderPlaylist(playlistId: Int, tracks: List<Track>) {
-        viewModelScope.launch { container.library.reorderPlaylist(playlistId, tracks) }
+        viewModelScope.launch {
+            if (!container.library.reorderPlaylist(playlistId, tracks)) {
+                message.value = "Could not reorder playlist"
+            }
+        }
     }
 
     fun deletePlaylist(playlistId: Int) {

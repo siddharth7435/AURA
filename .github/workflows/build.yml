@@ -51,29 +51,6 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon --console=plain :app:testDebugUnitTest --tests 'com.aura.music.ProviderSmokeTest' -PauraProviderSmoke=true --stacktrace 2>&1 | tee provider-smoke.log
-      - name: Report provider smoke results
-        if: always() && github.event_name == 'workflow_dispatch'
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path('provider-smoke.log')
-          if path.exists():
-            for line in path.read_text(errors='replace').splitlines():
-              if 'catalog results:' in line:
-                print('::notice::' + line.strip())
-          import xml.etree.ElementTree as ET
-          for path in Path('app/build/test-results').rglob('*.xml'):
-            try:
-              root = ET.parse(path).getroot()
-            except Exception:
-              continue
-            for suite in root.iter('testsuite'):
-              if 'ProviderSmokeTest' in suite.get('name', ''):
-                print('::notice::Provider smoke suite: ' + str({k: suite.get(k) for k in ('tests', 'failures', 'errors', 'skipped')}))
-            for line in path.read_text(errors='replace').splitlines():
-              if 'catalog results:' in line:
-                print('::notice::' + line.strip())
-          PY
       - name: Verify Room schema export
         run: |
           schema=$(find app/schemas -type f -name '*.json' -print -quit 2>/dev/null)
@@ -81,21 +58,15 @@ jobs:
             echo 'No Room schema JSON was generated.'
             exit 1
           fi
-          echo "Room schema generated: $schema"
-      - name: Export Room schema for delivery
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import base64
-          root = Path('app/schemas')
-          for path in root.rglob('*.json'):
-            encoded = base64.b64encode(path.read_bytes()).decode()
-            total = (len(encoded) + 1199) // 1200
-            for index in range(total):
-              chunk = encoded[index * 1200:(index + 1) * 1200]
-              relative = path.relative_to(root).as_posix()
-              print(f'::notice::AURA_SCHEMA|{relative}|{index}|{total}|{chunk}')
+          python3 - "$schema" <<'PY'
+          import json
+          import sys
+          with open(sys.argv[1]) as handle:
+            schema = json.load(handle)
+          assert schema['formatVersion'] == 1
+          assert schema['database']['version'] == 2
+          assert schema['database']['entities']
+          print('Valid Room schema:', sys.argv[1])
           PY
       - name: Surface Gradle diagnostics
         if: failure()
@@ -219,18 +190,9 @@ jobs:
       - name: Surface release diagnostics
         if: failure()
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import base64
-          lines = Path('release.log').read_text(errors='replace').splitlines()
-          end = next((i for i, line in enumerate(lines) if '* What went wrong:' in line), len(lines))
-          payload = '\n'.join(lines[max(0, end - 350):end]).encode()
-          chunks = [payload[i:i + 2500] for i in range(0, len(payload), 2500)] or [b'']
-          chunks = chunks[-6:]
-          for index, chunk in enumerate(chunks):
-            encoded = base64.b64encode(chunk).decode()
-            print(f'::notice::AURA_RELEASE_LOG|{index}|{len(chunks)}|{encoded}')
-          PY
+          if [ -f release.log ]; then
+            tail -n 120 release.log
+          fi
       - name: Upload release logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -239,11 +201,15 @@ jobs:
           path: release.log
           if-no-files-found: ignore
       - name: Report release signing status
-        if: steps.signing.outputs.configured != 'true'
-        run: echo '::warning::No release signing credentials are configured; the uploaded release APK is unsigned.'
+        run: |
+          if [ "${{ steps.signing.outputs.configured }}" = "true" ]; then
+            echo 'Release signing credentials are configured; Gradle applies the configured signing identity.'
+          else
+            echo '::warning::No release signing credentials are configured; the uploaded release APK is unsigned.'
+          fi
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: aura-music-release-apk
+          name: aura-music-release-apk-${{ steps.signing.outputs.configured == 'true' && 'signed' || 'unsigned' }}
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
