@@ -45,6 +45,11 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug --stacktrace 2>&1 | tee gradle.log
+      - name: Real provider catalog smoke
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain :app:testDebugUnitTest --tests 'com.aura.music.ProviderSmokeTest' -PauraProviderSmoke=true --stacktrace 2>&1 | tee provider-smoke.log
       - name: Surface Gradle diagnostics
         if: failure()
         run: |
@@ -116,6 +121,7 @@ jobs:
           name: aura-music-build-logs
           path: |
             gradle.log
+            provider-smoke.log
             app/build/outputs/logs/
             app/build/reports/
           if-no-files-found: ignore
