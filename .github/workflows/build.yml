@@ -227,7 +227,8 @@ jobs:
             print('::error::' + message[:12000])
           for index, line in enumerate(lines):
             if '* What went wrong:' in line:
-              emit('\n'.join(lines[index:index + 35]))
+              # R8 prints its actual errors before Gradle's generic failure block.
+              emit('\n'.join(lines[max(0, index - 220):index + 4])[-12000:])
               break
           else:
             emit('\n'.join(lines[-60:]))
