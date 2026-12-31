@@ -127,11 +127,11 @@ class JioSaavnProvider(private val http: AuraHttpClient) : MusicProvider {
         return http.getJson(url.toString(), headers, cacheMinutes = if (method == "song.getDetails") 1 else 10)
     }
 
-    private fun parseTrack(value: JsonObject): Track? {
+    internal fun parseTrack(value: JsonObject): Track? {
         val id = value.string("id", "song_id", "pids") ?: return null
         val title = value.string("song", "title", "name") ?: return null
-        val artist = value.string("primary_artists", "artist", "singers", "subtitle") ?: return null
         val info = value.obj("more_info")
+        val artist = artistName(value, info) ?: return null
         return Track(
             provider = idProvider,
             providerId = id,
@@ -148,7 +148,7 @@ class JioSaavnProvider(private val http: AuraHttpClient) : MusicProvider {
     private fun parseAlbum(value: JsonObject): Album? {
         val id = value.string("id", "albid", "album_id") ?: return null
         val title = value.string("album", "title", "name") ?: return null
-        val artist = value.string("primary_artists", "artist", "artist_name", "subtitle").orEmpty()
+        val artist = artistName(value, value.obj("more_info")).orEmpty()
         val tracks = value.array("songs").plus(value.array("list")).mapNotNull { (it as? JsonObject)?.let(::parseTrack) }
         return Album(
             provider = idProvider,
@@ -175,6 +175,14 @@ class JioSaavnProvider(private val http: AuraHttpClient) : MusicProvider {
             popularTracks = tracks,
             albums = albums,
         )
+    }
+
+    private fun artistName(value: JsonObject, info: JsonObject?): String? {
+        value.string("primary_artists", "artist", "singers", "artist_name")?.let { return it }
+        info?.string("music", "artist")?.let { return it }
+        val names = info?.obj("artistMap")?.array("primary_artists")
+            .orEmpty().mapNotNull { (it as? JsonObject)?.string("name") }
+        return names.joinToString(", ").ifBlank { value.string("subtitle") }
     }
 
     private fun parsePlaylist(value: JsonObject): Playlist? {

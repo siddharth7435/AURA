@@ -40,6 +40,7 @@ class PlaybackManager(
     val state = _state
     private var controller: MediaController? = null
     private var restored = false
+    private var lastRecordedTrack: String? = null
 
     init {
         connect()
@@ -83,8 +84,13 @@ class PlaybackManager(
             shuffleEnabled = player.shuffleModeEnabled,
             repeatMode = player.repeatMode,
             queue = queue,
+            errorMessage = _state.value.errorMessage,
             connected = true,
         )
+        if (current != null && player.isPlaying && lastRecordedTrack != current.key) {
+            lastRecordedTrack = current.key
+            scope.launch { library.recordPlay(current) }
+        }
         val keys = queue.map { it.key }
         scope.launch {
             store.save(current?.key, player.currentPosition, keys.ifEmpty { current?.key?.let(::listOf).orEmpty() })

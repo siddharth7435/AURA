@@ -29,9 +29,9 @@ class LibraryRepository(private val database: AuraDatabase) {
     private val trackDao = database.tracks()
     private val playlistDao = database.playlists()
 
-    val tracks: Flow<List<Track>> = trackDao.all().map { it.map(TrackEntity::toDomain) }
-    val favourites: Flow<List<Track>> = trackDao.favourites().map { it.map(TrackEntity::toDomain) }
-    val history: Flow<List<Track>> = trackDao.history(100).map { it.map(TrackEntity::toDomain) }
+    val tracks: Flow<List<Track>> = trackDao.all().map { it.map(TrackEntity::toLocalDomain) }
+    val favourites: Flow<List<Track>> = trackDao.favourites().map { it.map(TrackEntity::toLocalDomain) }
+    val history: Flow<List<Track>> = trackDao.history(100).map { it.map(TrackEntity::toLocalDomain) }
     val searchHistory: Flow<List<String>> = database.searchHistory().recent(12).map { it.map { item -> item.query } }
     val downloads = database.downloads().all()
 
@@ -71,9 +71,9 @@ class LibraryRepository(private val database: AuraDatabase) {
         })
     }
 
-    suspend fun getTrack(key: String): Track? = trackDao.byKey(key)?.toDomain()
+    suspend fun getTrack(key: String): Track? = trackDao.byKey(key)?.toLocalDomain()
 
-    suspend fun getTracks(keys: Set<String>): List<Track> = trackDao.byKeys(keys.toList()).map(TrackEntity::toDomain)
+    suspend fun getTracks(keys: Set<String>): List<Track> = trackDao.byKeys(keys.toList()).map(TrackEntity::toLocalDomain)
 
     suspend fun toggleFavourite(track: Track): Boolean {
         val old = trackDao.byKey(track.key)
