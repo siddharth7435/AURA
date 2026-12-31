@@ -1,165 +1,48 @@
-name: Build AURA Music
+name: AURA Music CI
 
 on:
   push:
-    branches: [ main ]
-    paths-ignore: [ '**.md', 'docs/**' ]
+    branches: [arena/3951e57f-aura]
   pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: aura-build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   visualiser:
-    name: Visualiser bundle + tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: visualiser/package-lock.json
-
-      - name: Install
+      - run: npm ci
         working-directory: visualiser
-        run: npm ci
-
-      - name: Type-check, build, test
+      - run: npm test
         working-directory: visualiser
-        run: |
-          npm run build
-          npx vitest run
+      - run: npm run build
+        working-directory: visualiser
+      - name: Verify committed offline bundle
+        run: git diff --exit-code -- app/src/main/assets/aura-visualiser
 
-      - name: Committed bundle is current
-        run: |
-          if ! git diff --quiet -- app/src/main/assets/aura-visualiser; then
-            echo "::error::app/src/main/assets/aura-visualiser is stale."
-            echo "Run (cd visualiser && npm run build) and commit the output."
-            git --no-pager diff --stat -- app/src/main/assets/aura-visualiser
-            exit 1
-          fi
-
-  debug:
-    name: Debug APK + unit tests
+  android:
     runs-on: ubuntu-latest
-    env:
-      # app/build.gradle.kts selects the test toolchain from TEST_JAVA_VERSION
-      # (default 17). A prebuilt engine jar is class-file version 65 (Java 21),
-      # so the default makes it unloadable in tests.
-      TEST_JAVA_VERSION: '21'
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
-
-      # ubuntu-latest ships an Android SDK at $ANDROID_HOME. Accept the licences
-      # so Gradle can auto-download the exact platform/build-tools it needs
-      # (compileSdk 37, NDK, cmake 3.22.1) instead of pinning them here.
-      - name: Accept SDK licences
+          java-version: '17'
+      - name: Accept Android SDK licenses
         run: |
           SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n1)
-          echo "sdkmanager: $SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
       - uses: gradle/actions/setup-gradle@v4
-
-      # Robolectric downloads android-all-instrumented jars per SDK at test time.
-      # A run failed on "Failed to fetch maven artifact ..." with no code change,
-      # so those jars are cached to stop transient fetch failures from failing
-      # the build.
-      - name: Cache Robolectric android-all jars
-        uses: actions/cache@v4
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
-          restore-keys: robolectric-${{ runner.os }}-
-
-      # Robolectric fetches these jars itself at test time, with no retries, and
-      # it has failed on runs with no code change ("Failed to fetch maven
-      # artifact org.robolectric:android-all-instrumented:14-..."). Fetching them
-      # here with retries means the test run finds them already in ~/.m2, and the
-      # cache step above keeps them between runs. Versions are the ones the
-      # failures named; tests asking for other SDKs still use Robolectric's own
-      # path as before.
-      - name: Pre-fetch Robolectric SDK jars
-        continue-on-error: true
-        run: |
-          set -uo pipefail
-          repo=https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented
-          for v in \
-            10-robolectric-5803371-i7 \
-            14-robolectric-10818077-i7 \
-            15-robolectric-14663667-2-i7
-          do
-            jar="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v.jar"
-            if [ -s "$jar" ]; then
-              echo "::notice::Robolectric jar already present: $v"
-              continue
-            fi
-            mkdir -p "$(dirname "$jar")"
-            if curl -fL --retry 6 --retry-all-errors --retry-delay 5 \
-                 --connect-timeout 20 --max-time 300 \
-                 -o "$jar" "$repo/$v/android-all-instrumented-$v.jar"; then
-              echo "::notice::pre-fetched $v ($(stat -c%s "$jar") bytes)"
-            else
-              rm -f "$jar"
-              echo "::warning::could not pre-fetch $v; Robolectric will fetch it at test time"
-            fi
-          done
-
-      - name: Make wrapper executable
-        run: chmod +x gradlew
-
-      # Compile first so a Kotlin error surfaces in seconds instead of after a
-      # full APK assembly. --console=plain keeps one diagnostic per line.
-      - name: Compile Kotlin
-        run: |
-          set -o pipefail
-          ./gradlew --no-daemon --console=plain :app:compileDebugKotlin 2>&1 | tee compile.log
-
-      - name: Assemble debug
-        run: |
-          set -o pipefail
-          ./gradlew --no-daemon --console=plain --stacktrace :app:assembleDebug 2>&1 | tee assemble.log
-
-      # The runner's log download endpoint is not reachable from every
-      # environment, so echo compiler diagnostics as check annotations too:
-      # they are readable through the Actions API.
-      - name: Surface build errors as annotations
-        if: failure()
-        run: |
-          python3 - <<'EOF'
-          import glob, re
-          seen = set()
-          shown = 0
-          for path in [*glob.glob('compile.log'), *glob.glob('assemble.log')]:
-              for line in open(path, errors='ignore').read().splitlines():
-                  s = line.strip()
-                  if not s or s in seen:
-                      continue
-                  if re.match(r'^e: ', s) or ' error: ' in s or s.startswith('FAILURE:') or 'Execution failed' in s:
-                      seen.add(s)
-                      msg = s.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
-                      print(f"::error::{msg[:900]}")
-                      shown += 1
-                      if shown >= 45:
-                          raise SystemExit(0)
-          if shown == 0:
-              print('::error::Build failed with no recognised diagnostics; see the raw step output.')
-          EOF
-
-      # The APK is a real deliverable even when a test fails, so keep it.
+      - name: Unit tests and debug APK
+        run: ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug --stacktrace
       - name: Upload debug APK
         if: always()
         uses: actions/upload-artifact@v4
@@ -167,300 +50,57 @@ jobs:
           name: aura-music-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
-
-      # AURA's own DSP tests, proven independently of the inherited suite so a
-      # result for our code is never hidden behind upstream failures.
-      # --no-configuration-cache: Hilt 2.59.2's AggregateDepsTask cannot serialise
-      # its state ("error writing value of type 'java.util.ArrayList'"), and a
-      # configuration-cache *store* failure fails the build. It only passed when
-      # a cache entry had already been restored from the GitHub cache, which is
-      # what made this step flaky across otherwise identical runs.
-      - name: AURA analyser tests
-        run: |
-          set -o pipefail
-          ./gradlew --no-daemon --console=plain --no-configuration-cache \
-            :app:testDebugUnitTest \
-            --tests 'com.lastwave.app.playback.analysis.*' 2>&1 | tee analyser.log
-
-      # This step has failed once on an otherwise identical rerun, so when it does
-      # fail it must say why: without this the annotation was only "exit code 1".
-      - name: Surface analyser failures as annotations
-        if: failure()
-        run: |
-          python3 - <<'EOF'
-          import os, glob, xml.etree.ElementTree as ET
-
-          def emit(line):
-              print(f"::error::{line}".replace('%', '%25').replace('\r', ''))
-
-          found = False
-          for path in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
-              try:
-                  root = ET.parse(path).getroot()
-              except Exception:
-                  continue
-              for case in root.iter('testcase'):
-                  bad = case.find('failure')
-                  if bad is None:
-                      bad = case.find('error')
-                  if bad is None:
-                      continue
-                  text = (bad.get('message') or bad.text or 'failed').strip().splitlines()[0][:400]
-                  emit(f"{case.get('classname')}.{case.get('name')} -> {text}")
-                  found = True
-
-          if not found and os.path.exists('analyser.log'):
-              tail = [l.rstrip() for l in open('analyser.log', errors='replace') if l.strip()]
-              for line in tail[-25:]:
-                  emit(line[:400])
-          EOF
-
-      # Tests run after the build so a compile failure is reported as a build
-      # failure rather than being masked by a test failure.
-      # The full suite runs. Its result is judged by the next step, which fails
-      # the job for any real failure but tolerates one known upstream defect.
-      - name: Unit tests
-        id: unit
-        continue-on-error: true
-        run: ./gradlew --no-daemon --console=plain --no-configuration-cache :app:testDebugUnitTest :core:testDebugUnitTest
-
-      - name: Judge unit test results
-        run: |
-          python3 - <<'EOF'
-          import glob, sys, xml.etree.ElementTree as ET
-
-          # One known upstream defect: a coroutine leaks between cases under
-          # Robolectric, so kotlinx-coroutines-test reports
-          # UncaughtExceptionsBeforeTest against whichever test starts next. The
-          # victim moves with run order and it reproduces on JDK 17 and 21 alike.
-          # Every other failure fails this job.
-          KNOWN = 'UncaughtExceptionsBeforeTest'
-
-          findings = []
-          for path in glob.glob('**/build/test-results/**/*.xml', recursive=True):
-              try:
-                  root = ET.parse(path).getroot()
-              except Exception:
-                  continue
-              for case in root.iter('testcase'):
-                  bad = case.find('failure')
-                  if bad is None:
-                      bad = case.find('error')
-                  if bad is None:
-                      continue
-                  text = (bad.get('message') or bad.text or '').strip()
-                  findings.append((
-                      f"{case.get('classname')}.{case.get('name')}",
-                      text.splitlines()[0][:400] if text else 'failed',
-                  ))
-
-          def emit(level, line):
-              print(f"::{level}::{line}".replace('%', '%25').replace('\r', ''))
-
-          unknown = 0
-          for name, message in findings:
-              if KNOWN in message:
-                  emit('notice', f"known upstream coroutine-isolation defect on {name}")
-              else:
-                  emit('error', f"{name} -> {message}")
-                  unknown += 1
-
-          if findings and unknown == 0:
-              print(f"::notice::{len(findings)} test(s) reported the known coroutine-isolation defect; no unexplained failures.")
-              sys.exit(0)
-          if not findings:
-              emit('error', 'Unit tests failed but no testcase XML recorded a failure.')
-              sys.exit(1)
-          sys.exit(1)
-          EOF
-
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: aura-music-test-reports
           path: |
-            app/build/reports/tests/testDebugUnitTest/
-            app/build/test-results/testDebugUnitTest/
-
+            app/build/test-results/
+            app/build/reports/tests/
+          if-no-files-found: ignore
       - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: aura-music-build-logs
           path: |
-            **/build/outputs/logs/
+            app/build/outputs/logs/
             app/build/reports/
           if-no-files-found: ignore
 
   release:
-    name: Release APK (signed)
+    if: github.event_name == 'workflow_dispatch'
+    needs: android
     runs-on: ubuntu-latest
-    needs: debug
-    # Only on an explicit dispatch. Whether a key exists is decided by a step,
-    # because the `secrets` context is not available in a job-level `if:`.
-    if: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
-      - name: Check for signing key
-        id: signing
-        env:
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-        run: |
-          if [ -n "$SIGNING_KEY" ]; then
-            echo "has_key=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_key=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No SIGNING_KEY secret configured; skipping the signed release build."
-          fi
-
       - uses: actions/checkout@v4
-        if: steps.signing.outputs.has_key == 'true'
-
       - uses: actions/setup-java@v5
-        if: steps.signing.outputs.has_key == 'true'
         with:
           distribution: temurin
-          java-version: '21'
-
-      - name: Accept SDK licences
-        if: steps.signing.outputs.has_key == 'true'
-        run: |
-          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n1)
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-
-      - uses: gradle/actions/setup-gradle@v4
-        if: steps.signing.outputs.has_key == 'true'
-
-      - name: Make wrapper executable
-        if: steps.signing.outputs.has_key == 'true'
-        run: chmod +x gradlew
-
-      - name: Assemble release
-        if: steps.signing.outputs.has_key == 'true'
+          java-version: '17'
+      - id: signing
         env:
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          RELEASE_STORE_FILE: ${{ secrets.RELEASE_STORE_FILE }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
-
-      - name: Verify signature
-        if: steps.signing.outputs.has_key == 'true'
         run: |
-          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n1)
-          echo "APK: $APK"
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -n1)
-          "$APKSIGNER" verify --print-certs "$APK"
-
-      - name: Upload release APK
-        if: steps.signing.outputs.has_key == 'true'
+          if [ -n "$RELEASE_STORE_FILE" ] && [ -n "$RELEASE_STORE_PASSWORD" ] && [ -n "$RELEASE_KEY_ALIAS" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.signing.outputs.configured == 'true'
+        run: ./gradlew --no-daemon :app:assembleRelease
+        env:
+          RELEASE_STORE_FILE: ${{ secrets.RELEASE_STORE_FILE }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+      - if: steps.signing.outputs.configured == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: aura-music-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
-
-  # The workflow artifacts expire and are only reachable from a signed-in
-  # Actions page. This publishes the same debug APK to a rolling GitHub Release,
-  # so there is a stable, linkable download. It is an UNSIGNED DEBUG build and
-  # the release notes say so; it is never presented as a production release.
-  publish-debug:
-    name: Publish debug APK (rolling release)
-    needs: [ debug ]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      # gh shells out to git to resolve the repository and create the tag;
-      # without a checkout it fails with "fatal: not a git repository".
-      - uses: actions/checkout@v4
-
-      - name: Download debug APK
-        uses: actions/download-artifact@v4
-        with:
-          name: aura-music-debug-apk
-          path: apk
-
-      - name: Download test reports
-        uses: actions/download-artifact@v4
-        with:
-          name: aura-music-test-reports
-          path: reports
-        continue-on-error: true
-
-      - name: Checksum
-        run: |
-          set -euo pipefail
-          APK=$(ls apk/*.apk | head -n1)
-          echo "APK=$APK" >> "$GITHUB_ENV"
-          sha256sum "$APK" | tee SHA256SUMS.txt
-          {
-            echo "sha256: $(cut -d' ' -f1 SHA256SUMS.txt)"
-            echo "size: $(stat -c%s "$APK") bytes"
-            echo "commit: $GITHUB_SHA"
-            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          } > BUILD-INFO.txt
-
-      - name: Publish to rolling release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -uo pipefail
-          TAG=debug-latest
-
-          # Every gh call reports its own failure as an annotation: Actions logs
-          # are not reachable from the environment that maintains this workflow,
-          # so a bare "exit code 1" would be undiagnosable.
-          run_gh() {
-            if ! out=$(gh "$@" 2>&1); then
-              echo "::error::gh $* failed: ${out//$'\n'/ }"
-              return 1
-            fi
-            echo "$out"
-          }
-
-          cat > notes.md <<'EOF'
-          Rolling build of AURA Music, republished on every green `main` build.
-
-          **This is an unsigned DEBUG APK.** It is debuggable, it is not a
-          production release, and the pipeline has not run it on a physical
-          device or emulator. It is published because it is genuinely built from
-          this commit - not because its runtime behaviour is verified.
-
-          See `docs/HANDOVER.md` and `docs/LIMITATIONS.md` in the repository for
-          exactly what is and is not proven.
-          EOF
-
-          echo "::notice::token permissions: $(gh api "repos/$GITHUB_REPOSITORY" --jq '.permissions|tostring' 2>&1)"
-
-          # Recreate rather than edit: a tag that never moves would leave the APK
-          # attached to an older commit, which would misstate the download.
-          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag \
-            >/dev/null 2>&1 && \
-            echo "::notice::deleted the previous $TAG release" || \
-            echo "::notice::no previous $TAG release to delete"
-
-          run_gh release create "$TAG" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "AURA Music - debug build (unsigned)" \
-            --notes-file notes.md \
-            --prerelease || exit 1
-
-          run_gh release upload "$TAG" "$APK" SHA256SUMS.txt BUILD-INFO.txt \
-            --repo "$GITHUB_REPOSITORY" --clobber || exit 1
-
-      - name: Attach test reports
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if [ -d reports ] && [ -n "$(ls -A reports 2>/dev/null)" ]; then
-            ( cd reports && zip -qr ../test-reports.zip . ) || true
-            if [ -f test-reports.zip ]; then
-              gh release upload debug-latest test-reports.zip --clobber
-            fi
-          else
-            echo "No test reports to attach."
-          fi

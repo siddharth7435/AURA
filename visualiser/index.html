@@ -1,21 +1,15 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="color-scheme" content="dark" />
-    <title>AURA</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#050508" />
+    <title>AURA · Now Playing</title>
   </head>
   <body>
-    <div id="stage">
-      <canvas id="bubble"></canvas>
-      <div id="lyrics" aria-live="off">
-        <div class="line prev"></div>
-        <div class="line current"></div>
-        <div class="line next"></div>
-      </div>
-      <div id="idle-hint">Waiting for playback</div>
-    </div>
+    <main id="app" aria-label="AURA reactive music bubble">
+      <canvas id="bubble" aria-hidden="true"></canvas>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

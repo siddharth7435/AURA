@@ -1,20 +1,17 @@
 {
   "name": "aura-visualiser",
-  "private": true,
   "version": "1.0.0",
-  "description": "AURA Music reactive bubble visualiser - Vite build, packaged offline inside the Android app.",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "build": "tsc --noEmit && vite build && mkdir -p ../app/src/main/assets/aura-visualiser && cp dist/index.html ../app/src/main/assets/aura-visualiser/index.html",
     "test": "vitest run"
   },
   "devDependencies": {
-    "jsdom": "^25.0.1",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.10",
-    "vite-plugin-singlefile": "^2.0.2",
-    "vitest": "^2.1.9"
+    "typescript": "5.6.3",
+    "vite": "5.4.11",
+    "vite-plugin-singlefile": "2.0.3",
+    "vitest": "2.1.8"
   }
 }
