@@ -64,6 +64,35 @@ jobs:
             for line in lines[-35:]:
               print('::notice::' + line[:1200])
           PY
+      - name: Surface unit-test failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          def emit(message):
+            message = message.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+            print('::error::' + message[:2400])
+          found = False
+          for path in Path('app/build/test-results').rglob('*.xml'):
+            try:
+              root = ET.parse(path).getroot()
+            except Exception as error:
+              emit(f'Could not read {path}: {error}')
+              continue
+            for case in root.iter('testcase'):
+              for kind in ('failure', 'error'):
+                node = case.find(kind)
+                if node is not None:
+                  found = True
+                  name = f"{case.get('classname', '')}#{case.get('name', '')}"
+                  emit(name + ': ' + (node.get('message') or '') + '\n' + (node.text or '')[:1800])
+          if not found:
+            lines = Path('gradle.log').read_text(errors='replace').splitlines()
+            for index, line in enumerate(lines):
+              if 'FAILED' in line or 'AssertionError' in line or 'ComparisonFailure' in line:
+                emit('\n'.join(lines[max(0, index - 2):index + 5]))
+          PY
       - name: Upload debug APK
         if: always()
         uses: actions/upload-artifact@v4
