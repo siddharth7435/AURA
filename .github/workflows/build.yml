@@ -60,6 +60,18 @@ jobs:
             for line in path.read_text(errors='replace').splitlines():
               if 'catalog results:' in line:
                 print('::notice::' + line.strip())
+          import xml.etree.ElementTree as ET
+          for path in Path('app/build/test-results').rglob('*.xml'):
+            try:
+              root = ET.parse(path).getroot()
+            except Exception:
+              continue
+            for suite in root.iter('testsuite'):
+              if 'ProviderSmokeTest' in suite.get('name', ''):
+                print('::notice::Provider smoke suite: ' + str({k: suite.get(k) for k in ('tests', 'failures', 'errors', 'skipped')}))
+            for line in path.read_text(errors='replace').splitlines():
+              if 'catalog results:' in line:
+                print('::notice::' + line.strip())
           PY
       - name: Verify Room schema export
         run: |
@@ -69,6 +81,21 @@ jobs:
             exit 1
           fi
           echo "Room schema generated: $schema"
+      - name: Export Room schema for delivery
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64
+          root = Path('app/schemas')
+          for path in root.rglob('*.json'):
+            encoded = base64.b64encode(path.read_bytes()).decode()
+            total = (len(encoded) + 1199) // 1200
+            for index in range(total):
+              chunk = encoded[index * 1200:(index + 1) * 1200]
+              relative = path.relative_to(root).as_posix()
+              print(f'::notice::AURA_SCHEMA|{relative}|{index}|{total}|{chunk}')
+          PY
       - name: Surface Gradle diagnostics
         if: failure()
         run: |
@@ -175,12 +202,31 @@ jobs:
             echo "configured=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Assemble release APK
-        run: ./gradlew --no-daemon :app:assembleRelease
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain :app:assembleRelease --stacktrace 2>&1 | tee release.log
         env:
           RELEASE_STORE_FILE: ${{ secrets.RELEASE_STORE_FILE }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+      - name: Surface release diagnostics
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          lines = Path('release.log').read_text(errors='replace').splitlines()
+          for index, line in enumerate(lines):
+            if any(token in line for token in ('e: ', 'error:', 'FAILURE:', 'What went wrong', 'Execution failed', 'Caused by:')):
+              print('::error::' + '\n'.join(lines[max(0, index - 1):index + 3])[:2400])
+          PY
+      - name: Upload release logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aura-music-release-logs
+          path: release.log
+          if-no-files-found: ignore
       - name: Report release signing status
         if: steps.signing.outputs.configured != 'true'
         run: echo '::warning::No release signing credentials are configured; the uploaded release APK is unsigned.'
