@@ -50,6 +50,25 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon --console=plain :app:testDebugUnitTest --tests 'com.aura.music.ProviderSmokeTest' -PauraProviderSmoke=true --stacktrace 2>&1 | tee provider-smoke.log
+      - name: Report provider smoke results
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('provider-smoke.log')
+          if path.exists():
+            for line in path.read_text(errors='replace').splitlines():
+              if 'catalog results:' in line:
+                print('::notice::' + line.strip())
+          PY
+      - name: Verify Room schema export
+        run: |
+          schema=$(find app/schemas -type f -name '*.json' -print -quit 2>/dev/null)
+          if [ -z "$schema" ]; then
+            echo 'No Room schema JSON was generated.'
+            exit 1
+          fi
+          echo "Room schema generated: $schema"
       - name: Surface Gradle diagnostics
         if: failure()
         run: |
@@ -114,6 +133,13 @@ jobs:
             app/build/test-results/
             app/build/reports/tests/
           if-no-files-found: ignore
+      - name: Upload Room schemas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aura-music-room-schemas
+          path: app/schemas/
+          if-no-files-found: ignore
       - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -148,14 +174,17 @@ jobs:
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.signing.outputs.configured == 'true'
+      - name: Assemble release APK
         run: ./gradlew --no-daemon :app:assembleRelease
         env:
           RELEASE_STORE_FILE: ${{ secrets.RELEASE_STORE_FILE }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-      - if: steps.signing.outputs.configured == 'true'
+      - name: Report release signing status
+        if: steps.signing.outputs.configured != 'true'
+        run: echo '::warning::No release signing credentials are configured; the uploaded release APK is unsigned.'
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
           name: aura-music-release-apk
