@@ -2,7 +2,6 @@ package com.aura.music.playback
 
 import android.content.ComponentName
 import android.content.Context
-import android.media.Equalizer
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
@@ -14,7 +13,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.aura.music.data.LibraryRepository
 import com.aura.music.data.MusicRepository
-import com.aura.music.data.SettingsRepository
 import com.aura.music.domain.AudioAnalysis
 import com.aura.music.domain.PlaybackUiState
 import com.aura.music.domain.ProviderId
@@ -32,7 +30,6 @@ class PlaybackManager(
     context: Context,
     private val music: MusicRepository,
     private val library: LibraryRepository,
-    settings: SettingsRepository,
     val analysis: SpectrumAnalyzer,
 ) {
     private val appContext = context.applicationContext
@@ -42,17 +39,9 @@ class PlaybackManager(
     private val _state = kotlinx.coroutines.flow.MutableStateFlow(PlaybackUiState())
     val state = _state
     private var controller: MediaController? = null
-    private var equalizer: Equalizer? = null
-    private var currentEq = Pair(0f, 0f)
     private var restored = false
 
     init {
-        scope.launch {
-            settings.settings.collect { value ->
-                currentEq = value.bassDb to value.trebleDb
-                applyEqualizer(value.bassDb, value.trebleDb)
-            }
-        }
         connect()
     }
 
@@ -74,7 +63,6 @@ class PlaybackManager(
                     }
                 })
                 publish()
-                applyEqualizer(currentEq.first, currentEq.second)
                 scope.launch { restoreIfNeeded() }
             } catch (_: Exception) {
                 _state.value = _state.value.copy(connected = false, errorMessage = "Playback service is unavailable")
@@ -139,7 +127,7 @@ class PlaybackManager(
                 }
                 val requested = resolved.getOrNull(startIndex.coerceIn(0, resolved.lastIndex)) ?: resolved.first()
                 val items = resolved.map { it.toMediaItem() }
-                player.setMediaItems(items, items.indexOfFirst { it.mediaId == requested.track.key }.coerceAtLeast(0))
+                player.setMediaItems(items, items.indexOfFirst { it.mediaId == requested.track.key }.coerceAtLeast(0), 0L)
                 player.prepare()
                 player.playWhenReady = autoplay
                 publish()
@@ -204,32 +192,7 @@ class PlaybackManager(
         if (tracks.isNotEmpty()) playQueue(tracks, autoplay = false)
     }
 
-    private fun applyEqualizer(bassDb: Float, trebleDb: Float) {
-        val player = controller ?: return
-        try {
-            if (equalizer == null) equalizer = Equalizer(0, player.audioSessionId)
-            val effect = equalizer ?: return
-            val range = effect.bandLevelRange
-            for (band in 0 until effect.numberOfBands) {
-                val frequency = effect.getCenterFreq(band.toShort()).toInt()
-                val gainDb = when {
-                    frequency < 250 -> bassDb
-                    frequency >= 4_000 -> trebleDb
-                    else -> 0f
-                }
-                val level = (gainDb * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort()
-                effect.setBandLevel(band.toShort(), level)
-            }
-            effect.enabled = true
-        } catch (_: Exception) {
-            // Some devices do not expose a configurable audio effect for this session.
-            equalizer?.release()
-            equalizer = null
-        }
-    }
-
     fun close() {
-        equalizer?.release()
         controller?.release()
         scope.cancel()
     }

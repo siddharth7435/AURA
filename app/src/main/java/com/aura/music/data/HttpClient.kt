@@ -47,8 +47,10 @@ class AuraHttpClient(private val client: OkHttpClient) {
             cache.remove(key)
         }
         val deferred = activeLock.withLock {
-            active[key] ?: scope.async { requestWithRetry(Request.Builder().url(url).get().applyHeaders(headers).build(), key) }
-                .also { active[key] = it }
+            active[key] ?: scope.async {
+                val result = requestWithRetry(Request.Builder().url(url).get().applyHeaders(headers).build(), key)
+                json.parseToJsonElement(result.body)
+            }.also { active[key] = it }
         }
         return try {
             deferred.await().also { value ->

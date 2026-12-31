@@ -68,7 +68,7 @@ class YouTubeMusicProvider(
         if (query.isBlank()) return emptyList()
         val root = innerTube("music/get_search_suggestions", buildJsonObject { put("query", query) })
         return root.walkObjects().flatMap { it.array("contents").asSequence() }
-            .mapNotNull { it.stringValue() }.filter { it.isNotBlank() }.distinct().take(8)
+            .mapNotNull { it.stringValue() }.filter { it.isNotBlank() }.distinct().take(8).toList()
     }
 
     override suspend fun album(id: String): Album? {

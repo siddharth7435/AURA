@@ -47,6 +47,6 @@ class AppContainer(context: Context) {
         MusicRepository(providers, library)
     }
     val playback: PlaybackManager by lazy {
-        PlaybackManager(appContext, music, library, settings, analysis)
+        PlaybackManager(appContext, music, library, analysis)
     }
 }
