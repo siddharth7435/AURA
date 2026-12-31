@@ -26,6 +26,7 @@ class RecommendationEngine {
                     if (candidate.key in favouriteKeys) 5 else 0
                 Triple(candidate, score, ((candidate.key.hashCode().toLong() + seed) and 0xffff))
             }
+            .filter { it.second > 0 }
             .sortedWith(compareByDescending<Triple<Track, Int, Long>> { it.second }.thenBy { it.third })
             .take(limit.coerceAtLeast(0)).map { it.first }
     }
